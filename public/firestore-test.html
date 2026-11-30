@@ -1,0 +1,14 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><title>ทดสอบ Firestore</title><h1>ทดสอบส่งข้อมูลสมมติไป Firestore</h1><button id="run">ส่งข้อมูลทดสอบ</button><output id="result"></output><script>
+const run = document.getElementById('run');
+const result = document.getElementById('result');
+run.onclick = async () => {
+  run.disabled = true;
+  result.textContent = 'กำลังส่ง…';
+  try {
+    const url = 'https://firestore.googleapis.com/v1/projects/phueanthae-area-3/databases/(default)/documents/integration_test?documentId=web_check';
+    const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({fields:{status:{stringValue:'synthetic web test'}}})});
+    result.textContent = r.ok ? 'บันทึกสำเร็จ' : 'ยังบันทึกไม่ได้ (HTTP ' + r.status + ')';
+  } catch { result.textContent = 'เชื่อมต่อไม่ได้'; }
+  finally { run.disabled = false; }
+};
+</script></html>

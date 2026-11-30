@@ -1,0 +1,6 @@
+// Add inside match /databases/{database}/documents, keeping existing rules.
+match /integration_test/web_check {
+  allow create: if request.time < timestamp.date(2026, 12, 2)
+                && request.resource.data.keys().hasOnly(['status'])
+                && request.resource.data.status == 'synthetic web test';
+}
