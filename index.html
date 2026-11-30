@@ -181,6 +181,7 @@
     <!-- 2. MAIN APPLICATION SHELL (LEFT SIDEBAR + MAIN CONTENT)               -->
     <!-- ===================================================================== -->
     <div id="appShell" class="hidden min-h-screen flex">
+<div id="areaCloudControls" hidden style="position:fixed;bottom:8px;right:8px;z-index:50;max-width:95%;background:white;color:#0f172a;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px"><button onclick="openCloudSync()" type="button" style="text-decoration:underline">ซิงก์ Firebase</button> <span id="areaCloudStatus" aria-live="polite">กำลังเชื่อม…</span></div>
 
         <!-- Mobile Sidebar Backdrop -->
         <div id="sidebarBackdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 z-40 bg-navy-950/70 backdrop-blur-xs hidden lg:hidden"></div>
@@ -1576,6 +1577,7 @@
                     auditLogs = auditLogs.slice(0, 1000);
                 }
                 localStorage.setItem(STORAGE_AUDIT_KEY, JSON.stringify(auditLogs));
+                queueCloudSync();
             } catch (e) {
                 console.error('Error saving audit logs:', e);
             }
@@ -1605,6 +1607,102 @@
         // =====================================================================
         // LOAD / SAVE STATE
         // =====================================================================
+
+
+        let syncRevision = null;
+        let cloudModule;
+        let syncTimer;
+        let syncBusy = false;
+        let syncPending = false;
+        let localGeneration = 0;
+        const syncKey = 'area3-cloud-sync';
+        function cloudStatus(value) {
+            document.getElementById('areaCloudStatus').textContent = value;
+        }
+        function cloudSnapshot() {
+            return { records, targets: branchTargets, auditLogs };
+        }
+        function queueCloudSync() {
+            if (!currentUser) return;
+            localGeneration++;
+            localStorage.setItem(syncKey, 'pending');
+            syncPending = true;
+            if (syncRevision === null) return;
+            clearTimeout(syncTimer);
+            syncTimer = setTimeout(flushCloudSync, 120);
+        }
+        async function flushCloudSync() {
+            if (!syncPending || syncBusy || syncRevision === null || !currentUser) return;
+            syncBusy = true;
+            syncPending = false;
+            const generation = localGeneration;
+            try {
+                const data = cloudSnapshot();
+                if (new Blob([JSON.stringify(data)]).size > 500000) throw new Error('Snapshot too large');
+                syncRevision = await cloudModule.write(data, syncRevision);
+                if (generation === localGeneration) localStorage.removeItem(syncKey);
+                cloudStatus('บันทึกใน Firebase แล้ว');
+            } catch (error) {
+                syncPending = true;
+                syncRevision = null;
+                cloudStatus(error.code === 'area3/conflict' ? 'อีกเครื่องมีข้อมูลใหม่ เปิดเชื่อมข้อมูลเพื่อตรวจยอดก่อนบันทึกซ้ำ' : 'ยังไม่ส่งเข้า Firebase ข้อมูลยังอยู่ในเครื่อง');
+            } finally {
+                syncBusy = false;
+                if (syncPending && syncRevision !== null) flushCloudSync();
+            }
+        }
+        async function openCloudSync() {
+            if (!currentUser) return;
+            const controls = document.getElementById('areaCloudControls');
+            controls.hidden = false;
+            const link = controls.querySelector('button');
+            link.disabled = true;
+            try {
+                cloudModule ||= await import('./firebase-stock-style.js');
+                await cloudModule.connect();
+                if (!currentUser) return;
+                let remote;
+                try { remote = await cloudModule.read(); }
+                catch (error) {
+                    if (error.code === 'permission-denied') cloudStatus('Firestore ยังไม่ให้สิทธิ์เข้าถึงข้อมูลร่วม');
+                    else cloudStatus('เชื่อม Firebase ไม่สำเร็จ');
+                    return;
+                }
+                const pending = localStorage.getItem(syncKey) === 'pending';
+                const local = cloudSnapshot();
+                const differs = remote && (JSON.stringify(remote.records) !== JSON.stringify(local.records) ||
+                    JSON.stringify(remote.auditLogs || []) !== JSON.stringify(local.auditLogs) ||
+                    BRANCHES.some(branch => Number(remote.targets[branch] || 0) !== Number(local.targets[branch] || 0)));
+                if (differs && (pending || records.length || Object.values(branchTargets).some(Number)) &&
+                    !confirm('ข้อมูลบน Firebase ต่างจากข้อมูลเครื่องนี้ ต้องการโหลดข้อมูล Firebase มาแทนข้อมูลในเครื่องไหม? ให้กดยกเลิกเพื่อสำรองข้อมูลในเครื่องก่อน')) {
+                    syncRevision = null;
+                    cloudStatus('ยังไม่ได้ซิงก์ เก็บข้อมูลในเครื่องไว้แล้ว');
+                    return;
+                }
+                if (remote) {
+                    records = remote.records;
+                    auditLogs = remote.auditLogs || [];
+                    localStorage.setItem(STORAGE_AUDIT_KEY, JSON.stringify(auditLogs));
+                    branchTargets = Object.fromEntries(BRANCHES.map(branch => [branch, Number(remote.targets[branch]) || 0]));
+                    localStorage.setItem(STORAGE_RECORDS_KEY, JSON.stringify(records));
+                    localStorage.setItem(STORAGE_TARGETS_KEY, JSON.stringify(branchTargets));
+                    localStorage.removeItem(syncKey);
+                    syncPending = false;
+                    syncRevision = remote.revision;
+                    switchTab(activeTab);
+                    cloudStatus('โหลดข้อมูลจาก Firebase แล้ว');
+                } else {
+                    syncRevision = 0;
+                    syncPending = true;
+                    await flushCloudSync();
+                }
+            } catch {
+                cloudStatus('เชื่อม Firebase ไม่สำเร็จ ตรวจว่าเปิด Anonymous Authentication แล้ว');
+            } finally {
+                link.disabled = false;
+            }
+        }
+
         function loadState() {
             try {
                 const savedRecords = localStorage.getItem(STORAGE_RECORDS_KEY);
@@ -1664,9 +1762,11 @@
 
         function saveRecords() {
             localStorage.setItem(STORAGE_RECORDS_KEY, JSON.stringify(records));
+            queueCloudSync();
         }
         function saveTargets() {
             localStorage.setItem(STORAGE_TARGETS_KEY, JSON.stringify(branchTargets));
+            queueCloudSync();
         }
         function saveUsers() {
             localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
@@ -1762,6 +1862,8 @@
         }
 
         function handleLogout() {
+            syncRevision = null;
+            clearTimeout(syncTimer);
             if (currentUser) {
                 recordAuditLog('AUTH', 'ออกจากระบบ (Logout)', `ผู้ใช้งาน ${currentUser.fullName} ออกจากระบบ`);
             }
@@ -1780,6 +1882,8 @@
         }
 
         function enterApp() {
+            document.getElementById('areaCloudControls').hidden = !currentUser;
+            if (currentUser) openCloudSync();
             document.getElementById('loginScreen').classList.add('hidden');
             document.getElementById('appShell').classList.remove('hidden');
 
