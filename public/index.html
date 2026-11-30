@@ -1066,7 +1066,6 @@
             <footer class="bg-white dark:bg-navy-900 border-t border-slate-200/80 dark:border-slate-800 py-4 px-4 sm:px-6 lg:px-8 mt-auto transition-colors">
                 <div class="w-full flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <p>© 2026 บริษัท เพื่อนแท้ เงินด่วน จำกัด (PUEANTAE NGERNDUAN COMPANY LIMITED) • Area 3</p>
-                    <button id="footerResetBtn" onclick="openResetConfirm()" class="text-slate-400 hover:text-red-600 underline cursor-pointer">รีเซ็ตข้อมูลยอดขายทั้งหมด</button>
                 </div>
             </footer>
         </div>
@@ -1172,6 +1171,14 @@
                                 <option value="ลูกค้าWalk-In">ลูกค้าWalk-In</option>
                                 <option value="ลูกค้า Call Center">ลูกค้า Call Center</option>
                                 <option value="นายหน้า MGM">นายหน้า MGM</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="fCustomerType" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">11. ประเภทลูกค้า</label>
+                            <select id="fCustomerType" class="w-full px-3 py-2 bg-white dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-navy-900 dark:text-white focus:outline-none focus:border-brand-royal">
+                                <option value="">-- เลือกประเภทลูกค้า (ไม่บังคับ) --</option>
+                                <option value="new">ลูกค้าใหม่</option>
+                                <option value="existing">ลูกค้าเก่า</option>
                             </select>
                         </div>
                     </div>
@@ -1816,8 +1823,8 @@
             const adminBtns = [
                 document.getElementById('headerAdminTargetBtn'),
                 document.getElementById('summaryInlineTargetBtn'),
-                document.getElementById('summaryFooterTargetBtn'),
-                document.getElementById('footerResetBtn')
+                document.getElementById('summaryFooterTargetBtn')
+
             ];
             adminBtns.forEach(btn => {
                 if (!btn) return;
@@ -2460,6 +2467,7 @@
             const carInsuranceAmount = parseFloat(document.getElementById('fCarInsurance').value) || 0;
             const collateralApprovedAmount = parseFloat(document.getElementById('fCollateralApproved').value) || 0;
             const channel = document.getElementById('fChannel').value;
+            const customerType = document.getElementById('fCustomerType').value;
 
             const nextRecords = [{
                 id: crypto.randomUUID(),
@@ -2474,6 +2482,7 @@
                 carInsuranceAmount,
                 collateralApprovedAmount,
                 channel,
+                customerType,
                 createdBy: currentUser.username
             }, ...records];
             if (!await saveShared("records", { records: nextRecords })) return;
@@ -2495,6 +2504,7 @@
             document.getElementById('fCarInsurance').value = '';
             document.getElementById('fCollateralApproved').value = '';
             document.getElementById('fChannel').value = '';
+            document.getElementById('fCustomerType').value = '';
             updateLiveFormTotal();
 
             closeAddSaleModal();
@@ -2537,7 +2547,9 @@
                                 <span class="px-2 py-0.5 rounded-md bg-navy-900 dark:bg-brand-yellow text-brand-yellow dark:text-navy-900 text-xs font-bold">${getBranchLabel(r.branch)}</span>
                             </td>
                             <td class="py-3 px-3.5 whitespace-nowrap text-slate-600 dark:text-slate-300 tabular-nums">${r.date}</td>
-                            <td class="py-3 px-3.5 whitespace-nowrap font-medium text-navy-900 dark:text-white">${escapeHtml(r.customerName)}</td>
+                            <td class="py-3 px-3.5 whitespace-nowrap font-medium text-navy-900 dark:text-white">${escapeHtml(r.customerName)}
+                                ${r.customerType === 'new' ? '<div class="text-xs text-slate-500">ลูกค้าใหม่</div>' : r.customerType === 'existing' ? '<div class="text-xs text-slate-500">ลูกค้าเก่า</div>' : ''}
+                            </td>
                             <td class="py-3 px-3.5 whitespace-nowrap text-slate-600 dark:text-slate-300 tabular-nums">${r.contractNo ? escapeHtml(r.contractNo) : '-'}</td>
                             <td class="py-3 px-3.5 text-right whitespace-nowrap tabular-nums">${formatTHB(r.loanAmount)}</td>
                             <td class="py-3 px-3.5 text-right whitespace-nowrap tabular-nums">${formatTHB(r.returnAmount)}</td>
@@ -3406,25 +3418,6 @@
             a.download = `Area3_Sale_Report_${branchFilter}_${new Date().toISOString().slice(0, 10)}.csv`;
             a.click();
             URL.revokeObjectURL(url);
-        }
-
-        function openResetConfirm() {
-            if (!currentUser || currentUser.role !== 'ADMIN') return;
-            document.getElementById('confirmTitle').textContent = 'ล้างข้อมูลยอดขายและเป้าหมายทั้งหมด?';
-            document.getElementById('confirmMessage').textContent = 'รายการบันทึกการขายและเป้าหมายสาขาทั้งหมดจะถูกรีเซ็ตกลับเป็น ฿0.00 (บัญชีผู้ใช้งานจะยังคงอยู่) คุณต้องการดำเนินการต่อหรือไม่?';
-            const btn = document.getElementById('confirmActionBtn');
-            btn.onclick = async () => {
-                const targets = Object.fromEntries(BRANCHES.map(branch => [branch, 0]));
-                if (!await saveShared("restore", { records: [], targets })) return;
-                records = [];
-                branchTargets = targets;
-                recordAuditLog('BACKUP', 'รีเซ็ตข้อมูลยอดขายและเป้าหมายทั้งหมด', 'ล้างรายการขายและเป้าหมายกลับเป็น ฿0.00');
-                closeConfirmModal();
-                switchTab('SUMMARY');
-                showToast('รีเซ็ตข้อมูลยอดขายทั้งหมดกลับเป็น ฿0.00 เรียบร้อยแล้ว');
-            };
-            document.getElementById('confirmModal').classList.remove('hidden');
-            document.getElementById('confirmModal').classList.add('flex');
         }
 
         function closeConfirmModal() {
