@@ -1659,12 +1659,12 @@
             link.disabled = true;
             try {
                 cloudModule ||= await import('./firebase-stock-style.js');
-                await cloudModule.connect();
+                const firebaseUid = await cloudModule.connect();
                 if (!currentUser) return;
                 let remote;
                 try { remote = await cloudModule.read(); }
                 catch (error) {
-                    if (error.code === 'permission-denied') cloudStatus('Firestore ยังไม่ให้สิทธิ์เข้าถึงข้อมูลร่วม');
+                    if (error.code === 'permission-denied') cloudStatus('Firestore ยังไม่ให้สิทธิ์ · UID เครื่องนี้: ' + firebaseUid);
                     else cloudStatus('เชื่อม Firebase ไม่สำเร็จ');
                     return;
                 }
