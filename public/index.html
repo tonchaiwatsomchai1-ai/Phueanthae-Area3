@@ -2762,9 +2762,8 @@
         async function deleteUserAccount(userId) {
             if (currentUser.role !== 'ADMIN' || userId === 'admin-default' || userId === currentUser.id) return;
             const targetUser = users.find(u => u.id === userId);
-            const nextUsers = users.filter(u => u.id !== userId);
-            if (!await saveShared("users", { users: nextUsers })) return;
-            users = nextUsers;
+            if (!await saveShared("deleteUser", { userId })) return;
+            users = users.filter(u => u.id !== userId);
             recordAuditLog('USER', `ลบบัญชีผู้ใช้งาน (${targetUser ? targetUser.username : userId})`, targetUser ? `ชื่อ: ${targetUser.fullName}` : '');
             renderUsersView();
             showToast('ลบบัญชีผู้ใช้งานเรียบร้อยแล้ว');

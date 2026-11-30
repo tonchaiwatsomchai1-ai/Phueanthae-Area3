@@ -141,6 +141,14 @@ export async function dashboard(action, payload) {
   if (action === 'state') return state();
   const user = await activeProfile();
   if (action === 'password') { await updatePassword(auth.currentUser, payload.password); return {revision:0}; }
+  if (action === 'deleteUser') {
+    const id = payload.userId;
+    if (user.role !== 'ADMIN' || typeof id !== 'string' || !id || id.includes('/') || id === user.id || id === 'admin-default') fail(403);
+    const batch = writeBatch(db);
+    batch.delete(profileRef(id));
+    await batch.commit();
+    return {revision:0};
+  }
   if (action === 'users') return saveUsers(payload.users, user);
   if (['records','targets','restore'].includes(action)) return writeBranchData(action,payload,user);
   fail(400);
