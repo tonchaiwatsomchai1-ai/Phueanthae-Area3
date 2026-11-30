@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function member() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/area3Users/$(request.auth.uid));
+    }
+    function profile() {
+      return get(/databases/$(database)/documents/area3Users/$(request.auth.uid)).data;
+    }
+    function admin() {
+      return member() && profile().role == 'ADMIN';
+    }
+    function validBranch(branch) {
+      return branch in ['BKK01','BKK02','BKK03','CBI01','RYG01','PTE01','SKN01'];
+    }
+    match /area3Users/{uid} {
+      allow read: if member() && (request.auth.uid == uid || admin());
+      allow create, update: if admin() &&
+        request.resource.data.keys().hasOnly(['username','fullName','role','allowedBranches']) &&
+        request.resource.data.username is string && request.resource.data.fullName is string &&
+        request.resource.data.role in ['ADMIN','STAFF'] &&
+        request.resource.data.allowedBranches is list &&
+        request.resource.data.allowedBranches.hasOnly(['BKK01','BKK02','BKK03','CBI01','RYG01','PTE01','SKN01']) &&
+        (request.auth.uid != uid || request.resource.data.role == 'ADMIN');
+      allow delete: if admin() && request.auth.uid != uid;
+    }
+    match /area3Branches/{branch} {
+      function authorized() {
+        return validBranch(branch) && member() && (admin() || branch in profile().allowedBranches);
+      }
+      function validData() {
+        return request.resource.data.keys().hasOnly(['records','target','revision']) &&
+          request.resource.data.records is list && request.resource.data.records.size() <= 1500 &&
+          request.resource.data.target is number && request.resource.data.revision is int;
+      }
+      allow read: if authorized();
+      allow create: if authorized() && validData() &&
+        request.resource.data.revision == 1 && (admin() || request.resource.data.target == 0);
+      allow update: if authorized() && validData() &&
+        request.resource.data.revision == resource.data.revision + 1 &&
+        (admin() || request.resource.data.target == resource.data.target);
+    }
+  }
+}
