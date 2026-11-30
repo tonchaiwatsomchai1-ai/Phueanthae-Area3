@@ -430,12 +430,23 @@
                             <p class="text-xs text-slate-500 dark:text-slate-400">สรุปยอดวงเงินกู้ ยอดรับกลับ และเบี้ยประกันภัย LPP / PA / รถยนต์ จากข้อมูลจริงทั้ง 7 สาขา</p>
                         </div>
                         <div class="flex items-center gap-2 self-start">
-                            <button onclick="exportCSV('ALL')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-navy-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-navy-900 dark:text-white border border-slate-200 dark:border-slate-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer">
+                            <button onclick="exportOverviewCSV()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-navy-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-navy-900 dark:text-white border border-slate-200 dark:border-slate-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer">
                                 <i data-lucide="download" class="w-4 h-4 text-brand-royal dark:text-brand-yellow"></i>
-                                <span>ส่งออก CSV ทั้งเขต</span>
+                                <span>ส่งออก CSV ตามวันที่</span>
                             </button>
                         </div>
                     </div>
+
+                    <div class="flex flex-wrap items-end gap-3">
+                            <label class="flex flex-col gap-1 text-xs font-semibold">วันที่เริ่ม
+                                <input id="overviewDateStart" type="date" onchange="renderOverviewView()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-navy-900 dark:border-slate-700 dark:bg-navy-850 dark:text-white">
+                            </label>
+                            <label class="flex flex-col gap-1 text-xs font-semibold">วันที่สิ้นสุด (เว้นว่างเพื่อดูวันเดียว)
+                                <input id="overviewDateEnd" type="date" onchange="renderOverviewView()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-navy-900 dark:border-slate-700 dark:bg-navy-850 dark:text-white">
+                            </label>
+                            <button type="button" onclick="clearOverviewDates()" class="px-3 py-1.5 text-xs font-semibold underline">ดูทุกวันที่</button>
+                            <p id="overviewDateError" class="hidden text-xs text-red-700 dark:text-red-300" role="alert"></p>
+                        </div>
 
                     <!-- 4 KPI Cards -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -522,20 +533,22 @@
                         <div>
                             <div class="flex items-center gap-2">
                                 <span class="px-2.5 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 text-xs font-bold">AUTO SYNC FROM RECORDS</span>
-                                <h2 class="text-lg sm:text-xl font-bold text-navy-900 dark:text-white">ตารางสรุปยอดปล่อยสินเชื่อ Area 3 (รายวัน & สะสม 25 วัน)</h2>
+                                <h2 class="text-lg sm:text-xl font-bold text-navy-900 dark:text-white">ตารางรายวันสินเชื่อ</h2>
                             </div>
                             <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">ดึงตัวเลขอัตโนมัติจากการบันทึกทำรายการของแต่ละสาขา และเป้าหมายที่ตั้งไว้ในระบบ</p>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2.5">
-                            <div class="flex items-center gap-2 bg-slate-100 dark:bg-navy-850 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
-                                <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">วันที่รายงาน:</span>
-                                <input type="date" id="finTableDateInput" onchange="renderFinancialTables()" class="bg-transparent text-xs sm:text-sm font-bold text-navy-900 dark:text-brand-yellow focus:outline-none">
-                            </div>
-                            <div class="flex items-center gap-2 bg-slate-100 dark:bg-navy-850 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
-                                <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">ตัวคูณสะสม (วัน):</span>
-                                <input type="number" id="finTableMultiplierInput" value="25" min="1" max="31" onchange="renderFinancialTables()" class="w-12 bg-transparent text-xs sm:text-sm font-bold text-center text-brand-royal dark:text-brand-yellow focus:outline-none">
-                            </div>
+                            <div class="flex flex-wrap items-end gap-3">
+                            <label class="flex flex-col gap-1 text-xs font-semibold">วันที่เริ่ม
+                                <input id="financialDateStart" type="date" onchange="renderFinancialTables()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-navy-900 dark:border-slate-700 dark:bg-navy-850 dark:text-white">
+                            </label>
+                            <label class="flex flex-col gap-1 text-xs font-semibold">วันที่สิ้นสุด (เว้นว่างเพื่อดูวันเดียว)
+                                <input id="financialDateEnd" type="date" onchange="renderFinancialTables()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-navy-900 dark:border-slate-700 dark:bg-navy-850 dark:text-white">
+                            </label>
+                            
+                            <p id="financialDateError" class="hidden text-xs text-red-700 dark:text-red-300" role="alert"></p>
+                        </div>
                             <button onclick="renderFinancialTables(); showToast('อัปเดตตัวเลขจากรายการบันทึกสาขาเรียบร้อยแล้ว');" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer" title="อัปเดตตัวเลขล่าสุดจากบันทึกของแต่ละสาขา">
                                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5 inline mr-1"></i>
                                 <span>อัปเดตข้อมูลล่าสุด</span>
@@ -561,7 +574,7 @@
                                         <tr>
                                             <th class="w-32 bg-white border-0"></th>
                                             <th colspan="5" class="bg-[#9BC2E6] text-black font-bold text-base py-1.5 px-3 text-left" style="border: 1px solid #000000; border-bottom: none;">
-                                                Area 3 ยอดปล่อยสินเชื่อ (รายวัน)
+                                                Area 3 ยอดปล่อยสินเชื่อตามวันที่
                                             </th>
                                         </tr>
                                         <tr>
@@ -571,11 +584,11 @@
                                             </th>
                                         </tr>
                                         <tr class="font-bold text-black text-center">
-                                            <th class="bg-white py-1.5 px-2.5 w-32 text-center" style="border-bottom: 1px solid #000000;">target (day)</th>
+                                            <th class="bg-white py-1.5 px-2.5 w-32 text-center" style="border-bottom: 1px solid #000000;">เป้าหมายตามวันที่</th>
                                             <th class="bg-[#8EA9DB] py-1.5 px-3 w-36" style="border: 1px solid #000000;">สาขา</th>
                                             <th class="bg-[#8EA9DB] py-1.5 px-3 w-28" style="border: 1px solid #000000;">จำนวนเคส</th>
                                             <th class="bg-[#8EA9DB] py-1.5 px-3 w-36" style="border: 1px solid #000000;">Net New Loan</th>
-                                            <th class="bg-[#8EA9DB] py-1.5 px-3 w-32" style="border: 1px solid #000000;">Dif day</th>
+                                            <th class="bg-[#8EA9DB] py-1.5 px-3 w-32" style="border: 1px solid #000000;">ส่วนต่างเป้าหมาย</th>
                                             <th class="bg-[#8EA9DB] py-1.5 px-3 w-40" style="border: 1px solid #000000;">อนุมัติหลักทรัพย์</th>
                                         </tr>
                                     </thead>
@@ -638,10 +651,10 @@
                                     </tr>
                                     <tr class="font-bold text-black text-center">
                                         <th class="bg-[#D9D9D9] py-1.5 px-2.5 w-32" style="border: 1px solid #000000;">target</th>
-                                        <th id="finT2PerDaysHeader" class="bg-[#D9D9D9] py-1.5 px-2.5 w-36" style="border: 1px solid #000000;">target per 25day</th>
+                                        <th id="finT2PerDaysHeader" class="bg-[#D9D9D9] py-1.5 px-2.5 w-36" style="border: 1px solid #000000;">เป้าหมายตามวันที่</th>
                                         <th class="bg-[#5B9BD5] py-1.5 px-3 w-36" style="border: 1px solid #000000;">สาขา</th>
                                         <th class="bg-[#5B9BD5] py-1.5 px-3 w-36" style="border: 1px solid #000000;">Net new loan</th>
-                                        <th class="bg-[#5B9BD5] py-1.5 px-3 w-32" style="border: 1px solid #000000;">Dif (25day)</th>
+                                        <th class="bg-[#5B9BD5] py-1.5 px-3 w-32" style="border: 1px solid #000000;">ส่วนต่างเป้าหมาย</th>
                                         <th class="bg-[#5B9BD5] py-1.5 px-3 w-28" style="border: 1px solid #000000;">(%)achived</th>
                                         <th class="bg-[#5B9BD5] py-1.5 px-3 w-32" style="border: 1px solid #000000;">dif80(%)</th>
                                         <th class="bg-[#5B9BD5] py-1.5 px-3 w-32" style="border: 1px solid #000000;">dif100(%)</th>
@@ -1859,7 +1872,7 @@
                     items: [
                         { id: 'SUMMARY', label: 'สรุปยอด Area 3', icon: 'layout-grid' },
                         { id: 'OVERVIEW', label: 'Area Overview', icon: 'bar-chart-3' },
-                        { id: 'FIN_TABLES', label: 'ตารางปล่อยสินเชื่อ (รายวัน/25วัน)', icon: 'table-2' }
+                        { id: 'FIN_TABLES', label: 'ตารางรายวันสินเชื่อ', icon: 'table-2' }
                     ]
                 },
                 {
@@ -1984,7 +1997,7 @@
                 renderOverviewView();
             } else if (tabId === 'FIN_TABLES') {
                 badgeEl.textContent = 'FINANCIAL REPORT';
-                titleEl.textContent = 'ตารางสรุปยอดปล่อยสินเชื่อ (รายวัน & สะสม 25 วัน)';
+                titleEl.textContent = 'ตารางรายวันสินเชื่อ';
                 document.getElementById('view-FIN_TABLES').classList.remove('hidden');
                 renderFinancialTables();
             } else if (tabId === 'USERS') {
@@ -2017,7 +2030,34 @@
             }
         }
 
-        function calculateMetrics() {
+        function filterRecordsByDates(source, start, end) {
+            if (!start && !end) return source;
+            return source.filter(record => record.date && record.date >= start && record.date <= end);
+        }
+
+        function readReportDates(prefix) {
+            const from = document.getElementById(prefix + 'Start').value;
+            const to = document.getElementById(prefix + 'End').value;
+            const start = from || to;
+            const end = to || from;
+            const error = document.getElementById(prefix + 'Error');
+            error.textContent = start && end && start > end ? 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม' : '';
+            error.classList.toggle('hidden', !error.textContent);
+            return error.textContent ? null : { start, end };
+        }
+
+        function clearOverviewDates() {
+            document.getElementById('overviewDateStart').value = '';
+            document.getElementById('overviewDateEnd').value = '';
+            renderOverviewView();
+        }
+
+        function exportOverviewCSV() {
+            const range = readReportDates('overviewDate');
+            if (range) exportCSV('ALL', filterRecordsByDates(records, range.start, range.end));
+        }
+
+        function calculateMetrics(source = records) {
             const branchStats = {};
             BRANCHES.forEach(b => {
                 branchStats[b] = {
@@ -2037,7 +2077,7 @@
                 };
             });
 
-            records.forEach(r => {
+            source.forEach(r => {
                 const b = r.branch;
                 if (branchStats[b]) {
                     const loan = Number(r.loanAmount) || 0;
@@ -2167,7 +2207,10 @@
         }
 
         function renderOverviewView() {
-            const { branchStats, area } = calculateMetrics();
+            const range = readReportDates('overviewDate');
+            if (!range) return;
+            const overviewRecords = filterRecordsByDates(records, range.start, range.end);
+            const { branchStats, area } = calculateMetrics(overviewRecords);
             const isDark = document.documentElement.classList.contains('dark');
             const branchLabels = BRANCH_INFO.map(b => `${b.code} ${b.name}`);
 
@@ -2234,7 +2277,7 @@
             });
 
             const dailyMap = {};
-            records.forEach(r => {
+            overviewRecords.forEach(r => {
                 const d = r.date || 'ไม่ระบุวันที่';
                 if (!dailyMap[d]) {
                     dailyMap[d] = { achieved: 0, insurance: 0 };
@@ -3179,22 +3222,21 @@
         }
 
         function renderFinancialTables() {
-            const dateInput = document.getElementById('finTableDateInput');
-            if (!dateInput) return;
-            if (!dateInput.value) {
-                const defaultDate = (records.length > 0 && records[0].date)
-                    ? records[0].date
-                    : new Date().toISOString().slice(0, 10);
-                dateInput.value = defaultDate;
+            const startInput = document.getElementById('financialDateStart');
+            const endInput = document.getElementById('financialDateEnd');
+            if (!startInput.value && !endInput.value) {
+                const latest = records.reduce((date, record) => record.date > date ? record.date : date, '');
+                startInput.value = latest || new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok' }).format(new Date());
             }
-            const selectedDate = dateInput.value;
-            const dayDivisor = Math.max(1, parseInt(selectedDate.split('-')[2], 10) || 26);
-            const multiplier = Math.max(1, parseInt(document.getElementById('finTableMultiplierInput')?.value, 10) || 25);
-
-            const shortDateText = `วันที่ ${formatShortThaiDate(selectedDate)}`;
-            document.getElementById('finT1DateHeader').textContent = shortDateText;
-            document.getElementById('finT2DateHeader').textContent = shortDateText;
-            document.getElementById('finT2PerDaysHeader').textContent = `target per ${multiplier}day`;
+            const range = readReportDates('financialDate');
+            if (!range) return;
+            const { start, end } = range;
+            const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
+            const dayDivisor = Number(end.slice(-2)) || 1;
+            const label = start === end ? 'วันที่ ' + formatShortThaiDate(start) :
+                formatShortThaiDate(start) + ' – ' + formatShortThaiDate(end);
+            document.getElementById('finT1DateHeader').textContent = label;
+            document.getElementById('finT2DateHeader').textContent = label;
 
             const TABLE_BRANCH_ORDER = [
                 { code: 'BKK01', name: 'ดอนเมือง' },
@@ -3206,8 +3248,7 @@
                 { code: 'SKN01', name: 'สมุทรสาคร' }
             ];
 
-            const dayRecords = records.filter(r => r.date === selectedDate);
-            const cumRecords = records.filter(r => !r.date || r.date <= selectedDate);
+            const dayRecords = filterRecordsByDates(records, start, end);
 
             const dayNewCustLoan = dayRecords.reduce((s, r) => s + (Number(r.loanAmount) || 0), 0);
             const dayRefinanceReturn = dayRecords.reduce((s, r) => s + (Number(r.returnAmount) || 0), 0);
@@ -3220,7 +3261,7 @@
 
             TABLE_BRANCH_ORDER.forEach(b => {
                 const fullTarget = Number(branchTargets[b.code]) || 0;
-                const targetDay = Math.round(fullTarget / dayDivisor);
+                const targetDay = Math.round(fullTarget / dayDivisor) * days;
 
                 const bDayRecs = dayRecords.filter(r => r.branch === b.code);
                 const dayCases = bDayRecs.length;
@@ -3258,9 +3299,8 @@
                     </tr>
                 `);
 
-                const targetPer25 = targetDay * multiplier;
-                const bCumRecs = cumRecords.filter(r => r.branch === b.code);
-                const cumLoan = bCumRecs.reduce((s, r) => s + (Number(r.loanAmount) || 0) + (Number(r.returnAmount) || 0), 0);
+                const targetPer25 = targetDay;
+                const cumLoan = dayLoan;
 
                 const dif25 = cumLoan - targetPer25;
                 const achievedPct = fullTarget > 0 ? (cumLoan / fullTarget) * 100 : 0;
@@ -3348,7 +3388,9 @@
 
         function exportFinancialTablesImage() {
             const captureEl = document.getElementById('finTablesCaptureArea');
-            const selectedDate = document.getElementById('finTableDateInput')?.value || new Date().toISOString().slice(0, 10);
+            const range = readReportDates('financialDate');
+            if (!range || !range.start) return;
+            const selectedDate = range.start === range.end ? range.start : range.start + '_to_' + range.end;
             const btn = document.getElementById('btnExportFinTablesPng');
 
             if (typeof html2canvas === 'undefined') {
@@ -3380,10 +3422,10 @@
         // =====================================================================
         // EXPORT CSV & CONFIRM / TOAST HELPERS
         // =====================================================================
-        function exportCSV(branchFilter) {
+        function exportCSV(branchFilter, source = records) {
             const rows = branchFilter === 'ALL'
-                ? records
-                : records.filter(r => r.branch === branchFilter);
+                ? source
+                : source.filter(r => r.branch === branchFilter);
 
             if (rows.length === 0) {
                 showToast('ยังไม่มีข้อมูลจริงสำหรับส่งออกไฟล์ CSV');
