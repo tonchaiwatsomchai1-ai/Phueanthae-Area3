@@ -1242,7 +1242,7 @@
                         </div>
                         <div>
                             <label for="uPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Password <span class="text-red-500">*</span></label>
-                            <input type="password" id="uPassword" minlength="14" maxlength="128" placeholder="เว้นว่างเพื่อใช้รหัสเดิมเมื่อแก้ไขบัญชี" class="w-full px-3.5 py-2 bg-white dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-navy-900 dark:text-white focus:outline-none focus:border-brand-royal">
+                            <input type="password" id="uPassword" minlength="6" maxlength="128" placeholder="เว้นว่างเพื่อใช้รหัสเดิมเมื่อแก้ไขบัญชี" class="w-full px-3.5 py-2 bg-white dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-navy-900 dark:text-white focus:outline-none focus:border-brand-royal">
                         </div>
                     </div>
 
@@ -1292,7 +1292,7 @@
                 <form onsubmit="handleChangeOwnPassword(event)" class="p-5 space-y-4">
                     <div>
                         <label for="newOwnPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">รหัสผ่านใหม่ <span class="text-red-500">*</span></label>
-                        <input type="password" id="newOwnPassword" required minlength="14" maxlength="128" placeholder="ระบุรหัสผ่านใหม่ (อย่างน้อย 14 ตัวอักษร)" class="w-full px-3.5 py-2 bg-slate-50 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-navy-900 dark:text-white focus:outline-none focus:border-brand-royal">
+                        <input type="password" id="newOwnPassword" required minlength="6" maxlength="128" placeholder="ระบุรหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)" class="w-full px-3.5 py-2 bg-slate-50 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-navy-900 dark:text-white focus:outline-none focus:border-brand-royal">
                     </div>
                     <div class="flex justify-end gap-2">
                         <button type="button" onclick="closeOwnPasswordModal()" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer">ยกเลิก</button>
@@ -1689,7 +1689,14 @@
                     try { await refreshSharedState(); switchTab(activeTab); } catch {}
                     showToast('อีกเครื่องแก้ไขข้อมูลแล้ว กรุณาตรวจรายการและลองใหม่');
                 } else {
-                    showToast(error.status === 400 ? 'กรุณาตรวจข้อมูลที่กรอก' : 'บันทึกไม่สำเร็จ กรุณาตรวจการเชื่อมต่อและสิทธิ์');
+                    const authErrors = {
+                        'auth/email-already-in-use': 'ชื่อผู้ใช้นี้มีอยู่ใน Firebase แล้ว กรุณาใช้ชื่ออื่น',
+                        'auth/weak-password': 'รหัสผ่านสั้นเกินไป กรุณาใส่อย่างน้อย 6 ตัวอักษร',
+                        'auth/password-does-not-meet-requirements': 'รหัสผ่านไม่ผ่านเงื่อนไขที่ตั้งไว้ใน Firebase',
+                        'auth/requires-recent-login': 'กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อเปลี่ยนรหัสผ่าน',
+                        'permission-denied': 'Firebase ปฏิเสธการบันทึก กรุณาตรวจสิทธิ์บัญชี'
+                    };
+                    showToast(authErrors[error.code] || (error.status === 400 ? 'กรุณาตรวจชื่อผู้ใช้และข้อมูลที่กรอก' : 'บันทึกไม่สำเร็จ กรุณาตรวจการเชื่อมต่อและสิทธิ์'));
                 }
                 return false;
             } finally { saving = false; }
@@ -2678,6 +2685,7 @@
                 passwordEl.disabled = u.id !== currentUser.id;
                 passwordEl.value = '';
                 passwordEl.required = false;
+                passwordEl.placeholder = 'เว้นว่างเพื่อใช้รหัสเดิม';
                 roleEl.value = u.role;
                 selectedBranches = [...(u.allowedBranches || [])];
             } else {
@@ -2689,6 +2697,7 @@
                 passwordEl.disabled = false;
                 passwordEl.value = '';
                 passwordEl.required = true;
+                passwordEl.placeholder = 'อย่างน้อย 6 ตัวอักษร';
                 roleEl.value = 'STAFF';
                 selectedBranches = ['BKK01'];
             }
@@ -2730,7 +2739,7 @@
             const editId = document.getElementById('uEditId').value;
             const fullName = document.getElementById('uFullName').value.trim();
             const username = document.getElementById('uUsername').value.trim();
-            const password = document.getElementById('uPassword').value.trim();
+            const password = document.getElementById('uPassword').value;
             const role = document.getElementById('uRole').value;
 
             const checkedBoxes = Array.from(document.querySelectorAll('input[name="uBranchPerm"]:checked')).map(cb => cb.value);
@@ -2748,9 +2757,7 @@
 
             const allowedBranches = role === 'ADMIN' ? [...BRANCHES] : checkedBoxes;
 
-            const nextUsers = users.filter(user => user.id !== editId);
-            nextUsers.push({ id: editId || crypto.randomUUID(), fullName, username, password, role, allowedBranches });
-            if (!await saveShared('users', { users: nextUsers })) return;
+            if (!await saveShared('saveUser', { id: editId, fullName, username, password, role, allowedBranches })) return;
             if (editId === currentUser.id && password) { await handleLogout(); return; }
             await refreshSharedState();
             closeUserFormModal();

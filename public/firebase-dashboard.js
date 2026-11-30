@@ -1,6 +1,6 @@
 
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword, setPersistence, inMemoryPersistence } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword, deleteUser, setPersistence, inMemoryPersistence } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, onSnapshot, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
 const config = {
@@ -96,34 +96,42 @@ async function writeBranchData(action, payload, user) {
   return {revision:0, committed};
 }
 
-async function saveUsers(requested, actor) {
+async function saveUser(payload, actor) {
   if (actor.role !== 'ADMIN') fail(403);
-  const current = new Map((await getDocs(collection(db, 'area3Users'))).docs.map(profile => [profile.id, profile.data()]));
-  const keep = new Set();
-  const batch = writeBatch(db);
-  for (const user of requested) {
-    let id = user.id;
-    const previous = current.get(id);
-    const username = user.username.trim().toLowerCase();
-    if (previous && (previous.username !== username || (user.password && id !== actor.id))) fail(400);
-    if (!previous) {
-      const secondary = getAuth(initializeApp(config, 'account-creation'));
+  const { id, password, fullName, role, allowedBranches } = payload;
+  const username = payload.username.trim().toLowerCase();
+  const accountEmail = email(username);
+  if (!fullName || !['ADMIN','STAFF'].includes(role) || !Array.isArray(allowedBranches) ||
+      allowedBranches.some(branch => !branches.includes(branch)) ||
+      (role === 'STAFF' && !allowedBranches.length) ||
+      typeof password !== 'string' || ((!id || password) && password.length < 6)) fail(400);
+  const profile = {username, fullName, role, allowedBranches};
+  if (id) {
+    if (typeof id !== 'string' || id.includes('/')) fail(400);
+    const previous = await getDoc(profileRef(id));
+    if (!previous.exists() || previous.data().username.toLowerCase() !== username ||
+        (password && id !== actor.id) || (id === actor.id && role !== 'ADMIN')) fail(400);
+    if (password) await updatePassword(auth.currentUser, password);
+    const batch = writeBatch(db);
+    batch.set(profileRef(id), profile);
+    await batch.commit();
+  } else {
+    const secondaryApp = initializeApp(config, 'account-creation');
+    let created;
+    try {
+      const secondary = getAuth(secondaryApp);
       await setPersistence(secondary, inMemoryPersistence);
-      try {
-        id = (await createUserWithEmailAndPassword(secondary, email(username), user.password)).user.uid;
-        await signOut(secondary);
-      } finally {
-        const { deleteApp } = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js');
-        await deleteApp(secondary.app);
-      }
-    } else if (user.password) await updatePassword(auth.currentUser, user.password);
-    keep.add(id);
-    const profile = {username,fullName:user.fullName,role:user.role,allowedBranches:user.allowedBranches};
-    if (JSON.stringify(previous) !== JSON.stringify(profile)) batch.set(profileRef(id), profile);
+      created = (await createUserWithEmailAndPassword(secondary, accountEmail, password)).user;
+      const batch = writeBatch(db);
+      batch.set(profileRef(created.uid), profile);
+      await batch.commit();
+    } catch (error) {
+      if (created) await deleteUser(created).catch(() => {});
+      throw error;
+    } finally {
+      await deleteApp(secondaryApp).catch(() => {});
+    }
   }
-  if (!keep.has(actor.id)) fail(403);
-  for (const id of current.keys()) if (!keep.has(id)) batch.delete(profileRef(id));
-  await batch.commit();
   return {revision:0};
 }
 
@@ -149,7 +157,7 @@ export async function dashboard(action, payload) {
     await batch.commit();
     return {revision:0};
   }
-  if (action === 'users') return saveUsers(payload.users, user);
+  if (action === 'saveUser') return saveUser(payload, user);
   if (['records','targets','restore'].includes(action)) return writeBranchData(action,payload,user);
   fail(400);
 }
