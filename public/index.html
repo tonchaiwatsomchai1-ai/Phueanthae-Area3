@@ -331,7 +331,7 @@
                                 </div>
                                 <div>
                                     <h1 class="text-lg sm:text-xl font-bold text-white leading-snug">ข้อมูลสาขาทั้งหมดใน Area 3</h1>
-                                    <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Area 3 by Area BKK-Eastern • ประจำเดือน Nov2026 (7 สาขา)</p>
+                                    <p id="summaryPeriodLabel" class="text-xs sm:text-sm text-slate-400 mt-0.5" aria-live="polite"</p>
                                 </div>
                             </div>
                             <div class="flex items-center gap-2.5">
@@ -344,6 +344,18 @@
                         <!-- Box Body -->
                         <div class="p-6 sm:p-8 space-y-6 bg-[#F8FAFC] dark:bg-navy-950/60">
                             
+                            <div class="flex flex-wrap items-end gap-3">
+                                <label class="flex flex-col gap-1 text-xs font-semibold">เดือนของรายการ
+                                    <select id="summaryMonth" onchange="changeSummaryMonth()" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-navy-850"></select>
+                                </label>
+                                <label class="flex flex-col gap-1 text-xs font-semibold">ตั้งแต่วันที่
+                                    <select id="summaryStartDay" onchange="changeSummaryDays()" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-navy-850"></select>
+                                </label>
+                                <label class="flex flex-col gap-1 text-xs font-semibold">ถึงวันที่
+                                    <select id="summaryEndDay" onchange="changeSummaryDays()" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-navy-850"></select>
+                                </label>
+                            </div>
+
                             <!-- Top 4 Summary KPI Boxes -->
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                                 <div class="bg-white dark:bg-navy-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
@@ -1331,7 +1343,7 @@
                         </div>
                         <div>
                             <h3 class="text-base sm:text-lg font-bold text-white">ข้อมูลสาขาทั้งหมดใน Area 3</h3>
-                            <p class="text-xs text-slate-400">Area 3 by Area BKK-Eastern • ประจำเดือน Nov2026 (7 สาขา)</p>
+                            <p id="modalSummaryPeriodLabel" class="text-xs text-slate-400"</p>
                         </div>
                     </div>
                     <button onclick="closeSummaryModal()" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer">
@@ -2177,8 +2189,64 @@
             }).join('');
         }
 
+        const summaryMonthFormat = new Intl.DateTimeFormat('th-TH', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        let chosenSummaryMonth = '';
+        let renderedSummaryMonth = '';
+
+        function getSummaryMonths(source, todayMonth) {
+            const months = [...new Set(source.map(record => record.date?.slice(0, 7)).filter(month => /^\d{4}-(0[1-9]|1[0-2])$/.test(month)))].sort().reverse();
+            return { latest: months[0] || todayMonth, options: [...new Set([...months, todayMonth])].sort().reverse() };
+        }
+
+        function changeSummaryMonth() {
+            chosenSummaryMonth = document.getElementById('summaryMonth').value;
+            renderSummaryView();
+        }
+
+        function changeSummaryDays() {
+            const start = document.getElementById('summaryStartDay');
+            const end = document.getElementById('summaryEndDay');
+            if (Number(end.value) < Number(start.value)) end.value = start.value;
+            renderSummaryView();
+        }
+
+        function summarySelection() {
+            const todayMonth = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok' }).format(new Date()).slice(0, 7);
+            const { latest, options } = getSummaryMonths(records, todayMonth);
+            const month = options.includes(chosenSummaryMonth) ? chosenSummaryMonth : latest;
+            const monthInput = document.getElementById('summaryMonth');
+            const from = document.getElementById('summaryStartDay');
+            const to = document.getElementById('summaryEndDay');
+            const optionHtml = options.map(value => '<option value="' + value + '">' +
+                summaryMonthFormat.format(new Date(value + '-01T00:00:00Z')) + '</option>').join('');
+            if (monthInput.dataset.months !== options.join(',')) {
+                monthInput.innerHTML = optionHtml;
+                monthInput.dataset.months = options.join(',');
+            }
+            monthInput.value = month;
+            const [year, monthNumber] = month.split('-').map(Number);
+            const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+            if (renderedSummaryMonth !== month) {
+                const days = Array.from({ length: lastDay }, (_, i) => '<option>' + (i + 1) + '</option>').join('');
+                from.innerHTML = days;
+                to.innerHTML = days;
+                from.value = '1';
+                to.value = String(lastDay);
+                renderedSummaryMonth = month;
+            }
+            const startDay = Number(from.value);
+            const endDay = Number(to.value);
+            const monthLabel = summaryMonthFormat.format(new Date(month + '-01T00:00:00Z'));
+            const label = 'Area 3 by Area BKK-Eastern • ' + monthLabel + ' • ' +
+                (startDay === endDay ? 'วันที่ ' + startDay : 'วันที่ ' + startDay + '–' + endDay) + ' (7 สาขา)';
+            const isoDay = day => month + '-' + String(day).padStart(2, '0');
+            return { label, sales: filterRecordsByDates(records, isoDay(startDay), isoDay(endDay)) };
+        }
+
         function renderSummaryView() {
-            const { branchStats, area } = calculateMetrics();
+            const { label, sales } = summarySelection();
+            document.getElementById('summaryPeriodLabel').textContent = label;
+            const { branchStats, area } = calculateMetrics(sales);
             document.getElementById('kpiAreaTarget').textContent = formatTHB(area.target);
             document.getElementById('kpiAreaAchieved').textContent = formatTHB(area.achieved);
             document.getElementById('kpiAreaPercent').textContent = area.percent.toFixed(2) + '%';
@@ -2192,7 +2260,9 @@
         }
 
         function openSummaryModal() {
-            const { branchStats, area } = calculateMetrics();
+            const { label, sales } = summarySelection();
+            document.getElementById('modalSummaryPeriodLabel').textContent = label;
+            const { branchStats, area } = calculateMetrics(sales);
             document.getElementById('modalAreaTarget').textContent = formatTHB(area.target);
             document.getElementById('modalAreaAchieved').textContent = formatTHB(area.achieved);
             document.getElementById('modalAreaPercent').textContent = area.percent.toFixed(2) + '%';
