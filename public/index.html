@@ -539,6 +539,33 @@
                 <!-- ========================================================= -->
                 <!-- VIEW 2.5: FINANCIAL TABLES (ตารางรายวัน & ตารางสะสม 25 วัน) -->
                 <!-- ========================================================= -->
+                <section id="view-LPP" class="hidden space-y-5">
+    <div class="bg-white dark:bg-navy-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800">
+        <h2 class="text-lg font-bold">สรุปยอดประกัน LPP</h2>
+        <p class="text-sm text-slate-500">เป้า LPP = (New Loan + Refinance) × 3%</p>
+        <div class="mt-4 flex flex-wrap gap-3 items-end">
+            <label class="text-xs font-semibold">วันที่เริ่ม<input id="lppDateStart" type="date" onchange="renderLppView()" class="block mt-1 rounded-lg border border-slate-300 p-2 dark:bg-navy-850"></label>
+            <label class="text-xs font-semibold">วันที่สิ้นสุด (เว้นว่างเพื่อดูวันเดียว)<input id="lppDateEnd" type="date" onchange="renderLppView()" class="block mt-1 rounded-lg border border-slate-300 p-2 dark:bg-navy-850"></label>
+            <button type="button" onclick="document.getElementById('lppDateStart').value=''; document.getElementById('lppDateEnd').value=''; renderLppView()" class="p-2 underline text-sm">ดูทุกวันที่</button>
+        </div>
+    </div>
+    <div class="overflow-x-auto bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <table class="min-w-[820px] w-full whitespace-nowrap text-sm">
+            <thead class="bg-slate-100 dark:bg-slate-800 text-right"><tr>
+                <th scope="col" class="p-3 text-left">สาขา</th>
+                <th scope="col" class="p-3">New Loan</th>
+                <th scope="col" class="p-3">Refinance</th>
+                <th scope="col" class="p-3">ยอดสินเชื่อรวม</th>
+                <th scope="col" class="p-3">เป้า LPP (3%)</th>
+                <th scope="col" class="p-3">เบี้ย LPP จริง</th>
+                <th scope="col" class="p-3">ส่วนต่างจากเป้า</th>
+                <th scope="col" class="p-3">% ทำได้</th>
+            </tr></thead>
+            <tbody id="lppRows"></tbody>
+            <tfoot id="lppTotal" class="bg-blue-50 dark:bg-slate-800 font-bold"></tfoot>
+        </table>
+    </div>
+</section>
                 <section id="view-FIN_TABLES" class="hidden space-y-6">
                     <!-- Control Header Bar -->
                     <div class="bg-white dark:bg-navy-900 rounded-2xl p-5 border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -569,6 +596,7 @@
                                 <i data-lucide="image" class="w-4 h-4"></i>
                                 <span>บันทึกรูปภาพตาราง</span>
                             </button>
+                            <button type="button" onclick="exportFinancialExcel()" class="px-3.5 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold cursor-pointer">ส่งออก Excel</button>
                         </div>
                     </div>
 
@@ -784,8 +812,8 @@
                                         <th class="py-3 px-3.5 whitespace-nowrap">1. วันที่</th>
                                         <th class="py-3 px-3.5 whitespace-nowrap">2. ชื่อลูกค้า</th>
                                         <th class="py-3 px-3.5 whitespace-nowrap">3. เลขที่สัญญา</th>
-                                        <th class="py-3 px-3.5 text-right whitespace-nowrap">4. วงเงินกู้</th>
-                                        <th class="py-3 px-3.5 text-right whitespace-nowrap">5. ยอดรับกลับ</th>
+                                        <th class="py-3 px-3.5 text-right whitespace-nowrap">4. New Loan</th>
+                                        <th class="py-3 px-3.5 text-right whitespace-nowrap">5. Refinance</th>
                                         <th class="py-3 px-3.5 text-right whitespace-nowrap text-brand-royal dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/30">ยอดทำได้ล่าสุด</th>
                                         <th class="py-3 px-3.5 text-right whitespace-nowrap">6. เบี้ย LPP</th>
                                         <th class="py-3 px-3.5 text-right whitespace-nowrap">7. เบี้ย PA</th>
@@ -1112,7 +1140,7 @@
                             <i data-lucide="user-plus" class="w-5 h-5"></i>
                         </div>
                         <div>
-                            <h3 class="text-base font-bold text-white">เพิ่มรายการลูกค้า (Sale Report Area 3)</h3>
+                            <h3 id="saleModalTitle" class="text-base font-bold text-white">เพิ่มรายการลูกค้า (Sale Report Area 3)</h3>
                             <p class="text-xs text-slate-400">กรอกข้อมูลเท่าที่มีได้เลย ไม่จำเป็นต้องกรอกครบทุกช่อง</p>
                         </div>
                     </div>
@@ -1152,15 +1180,15 @@
                             <input type="text" id="fContract" placeholder="เช่น PT-690001 (ไม่บังคับ)" class="w-full px-3 py-2 bg-white dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-navy-900 dark:text-white focus:outline-none focus:border-brand-royal">
                         </div>
 
-                        <!-- 4. วงเงินกู้ -->
+                        <!-- 4. New Loan -->
                         <div>
-                            <label for="fLoan" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">4. ลูกค้าใหม่ (บาท)</label>
+                            <label for="fLoan" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">4. New Loan (บาท)</label>
                             <input type="number" id="fLoan" oninput="updateLiveFormTotal()" step="0.01" min="0" placeholder="0.00" class="w-full px-3 py-2 bg-white dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-navy-900 dark:text-white tabular-nums focus:outline-none focus:border-brand-royal">
                         </div>
 
-                        <!-- 5. ยอดรับกลับ -->
+                        <!-- 5. Refinance -->
                         <div>
-                            <label for="fReturn" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">5. ยอดรับกลับ (บาท)</label>
+                            <label for="fReturn" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">5. Refinance (บาท)</label>
                             <input type="number" id="fReturn" oninput="updateLiveFormTotal()" step="0.01" min="0" placeholder="0.00" class="w-full px-3 py-2 bg-white dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-navy-900 dark:text-white tabular-nums focus:outline-none focus:border-brand-royal">
                         </div>
 
@@ -1196,6 +1224,7 @@
                                 <option value="ลูกค้าWalk-In">ลูกค้าWalk-In</option>
                                 <option value="ลูกค้า Call Center">ลูกค้า Call Center</option>
                                 <option value="นายหน้า MGM">นายหน้า MGM</option>
+                                <option value="Refer ข้ามสาขา">Refer ข้ามสาขา</option>
                             </select>
                         </div>
                         <div class="sm:col-span-2">
@@ -1667,6 +1696,8 @@
                         if (activeTab === 'SUMMARY') renderSummaryView();
                         else if (activeTab === 'OVERVIEW') renderOverviewView();
                         else if (activeTab === 'FIN_TABLES') renderFinancialTables();
+                        else if (activeTab === 'LPP') renderLppView();
+                        else if (activeTab === 'LPP') renderLppView();
                         else if (activeTab === 'REPORT' || BRANCHES.includes(activeTab)) setupReportView(currentBranchFilter);
                     }
                 }, () => { if (version === cloudWatchVersion) updateCloudStatus('Firebase ปฏิเสธการเข้าถึงข้อมูล'); });
@@ -1885,7 +1916,8 @@
                     items: [
                         { id: 'SUMMARY', label: 'สรุปยอด Area 3', icon: 'layout-grid' },
                         { id: 'OVERVIEW', label: 'Area Overview', icon: 'bar-chart-3' },
-                        { id: 'FIN_TABLES', label: 'ตารางรายวันสินเชื่อ', icon: 'table-2' }
+                        { id: 'FIN_TABLES', label: 'ตารางรายวันสินเชื่อ', icon: 'table-2' },
+                        { id: 'LPP', label: 'สรุปยอดประกัน LPP', icon: 'shield-check' }
                     ]
                 },
                 {
@@ -1990,6 +2022,7 @@
             document.getElementById('view-SUMMARY').classList.add('hidden');
             document.getElementById('view-OVERVIEW').classList.add('hidden');
             document.getElementById('view-FIN_TABLES').classList.add('hidden');
+            document.getElementById('view-LPP').classList.add('hidden');
             document.getElementById('view-REPORT').classList.add('hidden');
             document.getElementById('view-USERS').classList.add('hidden');
             document.getElementById('view-AUDIT_LOG').classList.add('hidden');
@@ -2008,6 +2041,11 @@
                 titleEl.textContent = 'Area Overview — ภาพรวมและการเปรียบเทียบ';
                 document.getElementById('view-OVERVIEW').classList.remove('hidden');
                 renderOverviewView();
+            } else if (tabId === 'LPP') {
+                badgeEl.textContent = 'LPP';
+                titleEl.textContent = 'สรุปยอดประกัน LPP';
+                document.getElementById('view-LPP').classList.remove('hidden');
+                renderLppView();
             } else if (tabId === 'FIN_TABLES') {
                 badgeEl.textContent = 'FINANCIAL REPORT';
                 titleEl.textContent = 'ตารางรายวันสินเชื่อ';
@@ -2528,7 +2566,15 @@
             renderTable();
         }
 
-        function openAddSaleModal() {
+        let editingSale = null;
+        const saleFields = {
+            fDate: 'date', fCustomer: 'customerName', fContract: 'contractNo',
+            fLoan: 'loanAmount', fReturn: 'returnAmount', fLpp: 'lppAmount', fPa: 'paAmount',
+            fCarInsurance: 'carInsuranceAmount', fCollateralApproved: 'collateralApprovedAmount',
+            fChannel: 'channel', fCustomerType: 'customerType'
+        };
+
+        function openAddSaleModal(record = null) {
             const allowedBranches = getUserAllowedBranches();
             if (allowedBranches.length === 0) {
                 showToast('บัญชีของคุณยังไม่ได้รับสิทธิ์เพิ่มรายการในสาขาใด กรุณาติดต่อ Admin');
@@ -2554,9 +2600,36 @@
                 fDate.value = new Date().toISOString().slice(0, 10);
             }
 
+            editingSale = record;
+            const form = document.getElementById('saleForm');
+            document.getElementById('saleModalTitle').textContent =
+                record ? 'แก้ไขรายการลูกค้า' : 'เพิ่มรายการลูกค้า (Sale Report Area 3)';
+            form.querySelector('button[type="submit"] span').textContent =
+                record ? 'บันทึกการแก้ไข' : 'บันทึกรายการลูกค้า';
+            fBranch.disabled = Boolean(record);
+            if (record) {
+                fBranch.value = record.branch;
+                for (const [id, field] of Object.entries(saleFields)) {
+                    const input = document.getElementById(id);
+                    const value = record[field] ?? '';
+                    if (input.tagName === 'SELECT' && !Array.from(input.options).some(option => option.value === value)) {
+                        input.add(new Option(value, value));
+                    }
+                    input.value = value;
+                }
+            } else {
+                for (const id of Object.keys(saleFields)) {
+                    if (id !== 'fDate') document.getElementById(id).value = '';
+                }
+            }
             updateLiveFormTotal();
             document.getElementById('addSaleModal').classList.remove('hidden');
             lucide.createIcons();
+        }
+
+        function openEditSaleModal(id, branch) {
+            const record = records.find(r => r.id === id && r.branch === branch);
+            if (record && canUserModifyBranch(record.branch)) openAddSaleModal(record);
         }
 
         function closeAddSaleModal() {
@@ -2571,8 +2644,14 @@
 
         async function handleSaveRecord(e) {
             e.preventDefault();
-            const branch = document.getElementById('fBranch').value;
+            const original = editingSale;
+            const branch = original ? original.branch : document.getElementById('fBranch').value;
+            const sameRecord = r => original && r.id === original.id && r.branch === original.branch;
 
+            if (original && JSON.stringify(records.find(sameRecord)) !== JSON.stringify(original)) {
+                showToast('รายการถูกแก้ไขหรือลบแล้ว กรุณาเปิดรายการล่าสุด');
+                return;
+            }
             if (!canUserModifyBranch(branch)) {
                 showToast(`ไม่อนุญาต: คุณไม่มีสิทธิ์เพิ่มรายการในสาขา ${getBranchLabel(branch)}`);
                 return;
@@ -2590,8 +2669,9 @@
             const channel = document.getElementById('fChannel').value;
             const customerType = document.getElementById('fCustomerType').value;
 
-            const nextRecords = [{
-                id: crypto.randomUUID(),
+            const updated = {
+                ...original,
+                id: original ? original.id : crypto.randomUUID(),
                 branch,
                 date,
                 customerName,
@@ -2604,15 +2684,16 @@
                 collateralApprovedAmount,
                 channel,
                 customerType,
-                createdBy: currentUser.username
-            }, ...records];
+                createdBy: original ? original.createdBy ?? currentUser.username : currentUser.username
+            };
+            const nextRecords = original ? records.map(r => sameRecord(r) ? updated : r) : [updated, ...records];
             if (!await saveShared("records", { records: nextRecords })) return;
             records = nextRecords;
 
             const totalAchieved = loanAmount + returnAmount;
             recordAuditLog(
                 'SALE',
-                `เพิ่มรายการลูกค้า (${getBranchLabel(branch)})`,
+                `${original ? "แก้ไข" : "เพิ่ม"}รายการลูกค้า (${getBranchLabel(branch)})`,
                 `ลูกค้า: ${customerName} ${contractNo ? `| สัญญา: ${contractNo}` : ''} | ยอดรวม: ${formatTHB(totalAchieved)}`
             );
 
@@ -2633,6 +2714,8 @@
             if (activeTab === 'SUMMARY') renderSummaryView();
             else if (activeTab === 'OVERVIEW') renderOverviewView();
             else if (activeTab === 'FIN_TABLES') renderFinancialTables();
+            else if (activeTab === 'LPP') renderLppView();
+            else if (activeTab === 'LPP') renderLppView();
             else setupReportView(currentBranchFilter);
 
             showToast(`บันทึกรายการลูกค้าสาขา ${getBranchLabel(branch)} เรียบร้อยแล้ว`);
@@ -2684,7 +2767,10 @@
                             </td>
                             <td class="py-3 px-3.5 text-center whitespace-nowrap">
                                 ${canDelete ? `
-                                    <button onclick="deleteRecord('${r.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors cursor-pointer" title="ลบรายการ">
+                                    <button type="button" data-record-id="${escapeHtml(String(r.id))}" data-branch="${r.branch}" onclick="openEditSaleModal(this.dataset.recordId, this.dataset.branch)" class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600" title="แก้ไขรายการ" aria-label="แก้ไขรายการ">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </button>
+                                    <button data-record-id="${escapeHtml(String(r.id))}" onclick="deleteRecord(this.dataset.recordId)" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors cursor-pointer" title="ลบรายการ">
                                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                                     </button>
                                 ` : `
@@ -2970,6 +3056,8 @@
             if (activeTab === 'SUMMARY') renderSummaryView();
             else if (activeTab === 'OVERVIEW') renderOverviewView();
             else if (activeTab === 'FIN_TABLES') renderFinancialTables();
+            else if (activeTab === 'LPP') renderLppView();
+            else if (activeTab === 'LPP') renderLppView();
             else if (activeTab === 'REPORT' || BRANCHES.includes(activeTab)) setupReportView(currentBranchFilter);
 
             showToast('บันทึกเป้าหมายทั้ง 7 สาขาเรียบร้อยแล้ว');
@@ -3292,6 +3380,60 @@
             return val.toLocaleString('en-US');
         }
 
+
+        function renderLppView() {
+            const range = readReportDates('lppDate');
+            if (!range) return;
+            const source = filterRecordsByDates(records, range.start, range.end);
+            const totals = [0, 0, 0];
+            function row(label, [loan, refinance, lpp]) {
+                const base = loan + refinance;
+                const target = base * .03;
+                const cells = [loan, refinance, base, target, lpp, lpp - target].map(formatTHB);
+                cells.push(target > 0 ? (lpp / target * 100).toFixed(2) + '%' : '—');
+                return '<tr class="border-t border-slate-200 dark:border-slate-700"><th scope="row" class="p-3 text-left">' +
+                    escapeHtml(label) + '</th>' + cells.map(value => '<td class="p-3 text-right tabular-nums">' + value + '</td>').join('') + '</tr>';
+            }
+            document.getElementById('lppRows').innerHTML = getUserAllowedBranches().map(branch => {
+                const sums = ['loanAmount', 'returnAmount', 'lppAmount'].map((field, index) => {
+                    const sum = source.reduce((total, record) => total + (record.branch === branch ? Number(record[field]) || 0 : 0), 0);
+                    totals[index] += sum;
+                    return sum;
+                });
+                return row(getBranchLabel(branch), sums);
+            }).join('');
+            document.getElementById('lppTotal').innerHTML = row(currentUser.role === 'ADMIN' ? 'รวม Area 3' : 'รวมสาขาที่รับผิดชอบ', totals);
+        }
+
+        async function exportFinancialExcel() {
+            if (!readReportDates('financialDate')) return;
+            try {
+                const xlsx = await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+                const range = readReportDates('financialDate');
+                if (!range) return;
+                renderFinancialTables();
+                const tables = document.querySelectorAll('#finTablesCaptureArea table');
+                const workbook = xlsx.utils.book_new();
+                const names = ['สินเชื่อรายวัน', 'New Loan และ Refinance', 'เทียบเป้าหมาย'];
+                names.forEach((name, index) => {
+                    const sheet = xlsx.utils.table_to_sheet(tables[index], { raw: true });
+                    for (const [address, cell] of Object.entries(sheet)) {
+                        if (!/^[A-Z]+[0-9]+$/.test(address) || cell.t !== 's') continue;
+                        const value = cell.v.trim().replace(/,/g, '').replace(/^\((.+)\)$/, '-$1');
+                        if (/^-?\d+(?:\.\d+)?$/.test(value)) {
+                            cell.t = 'n';
+                            cell.v = Number(value);
+                            delete cell.w;
+                        }
+                    }
+                    xlsx.utils.book_append_sheet(workbook, sheet, name);
+                });
+                xlsx.writeFileXLSX(workbook, 'Area3-Loan-' + range.start + '-' + range.end + '.xlsx');
+            } catch {
+                showToast('ส่งออก Excel ไม่สำเร็จ กรุณาลองใหม่');
+            }
+        }
+
         function renderFinancialTables() {
             const startInput = document.getElementById('financialDateStart');
             const endInput = document.getElementById('financialDateEnd');
@@ -3505,7 +3647,7 @@
 
             const headers = [
                 'สาขา', '1. วันที่', '2. ชื่อลูกค้า', '3. เลขที่สัญญา',
-                '4. วงเงินกู้', '5. ยอดรับกลับ', 'ยอดทำได้ล่าสุด (กู้+รับกลับ)',
+                '4. New Loan', '5. Refinance', 'ยอดทำได้ล่าสุด (กู้+รับกลับ)',
                 '6. เบี้ยประกัน LPP', '7. เบี้ยประกัน PA', '8. เบี้ยประกันรถยนต์',
                 '9. อนุมัติหลักทรัพย์', '10. ช่องทางการติดต่อ'
             ];
