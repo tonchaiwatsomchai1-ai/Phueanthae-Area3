@@ -3335,7 +3335,7 @@
                 const targetDay = Math.round(fullTarget / dayDivisor) * days;
 
                 const bDayRecs = dayRecords.filter(r => r.branch === b.code);
-                const dayCases = bDayRecs.length;
+                const dayCases = bDayRecs.filter(r => Number(r.loanAmount) > 0 || Number(r.returnAmount) > 0).length;
                 const dayLoan = bDayRecs.reduce((s, r) => s + (Number(r.loanAmount) || 0) + (Number(r.returnAmount) || 0), 0);
                 const dayCollateral = bDayRecs.reduce((s, r) => s + (Number(r.collateralApprovedAmount) || 0), 0);
 
