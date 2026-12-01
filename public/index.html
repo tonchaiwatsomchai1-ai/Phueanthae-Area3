@@ -1808,6 +1808,7 @@
                 await refreshSharedState();
                 errorBox.classList.add('hidden');
                 document.getElementById('loginPassword').value = '';
+                recordAuditLog('AUTH', 'เข้าสู่ระบบ (Login)', `ผู้ใช้งาน ${currentUser.fullName} เข้าสู่ระบบ`);
                 enterApp();
             } catch (error) {
                 errorBox.classList.remove('hidden');
