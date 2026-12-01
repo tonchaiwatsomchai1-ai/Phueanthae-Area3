@@ -1,0 +1,23 @@
+    match /area3AuditLogs/{eventId} {
+      function auditProfile() {
+        return /databases/$(database)/documents/area3Users/$(request.auth.uid);
+      }
+      function auditMember() {
+        return request.auth != null && exists(auditProfile());
+      }
+      function auditAdmin() {
+        return auditMember() && get(auditProfile()).data.role == 'ADMIN';
+      }
+      allow get: if auditAdmin() || (auditMember() && resource.data.actorUid == request.auth.uid);
+      allow list: if auditAdmin() && request.query.limit <= 1000;
+      allow create: if auditMember()
+        && request.resource.data.keys().hasAll(['actorUid', 'username', 'occurredAt', 'category', 'action', 'device', 'syncedAt'])
+        && request.resource.data.keys().hasOnly(['actorUid', 'username', 'occurredAt', 'category', 'action', 'device', 'syncedAt'])
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.username == get(auditProfile()).data.username
+        && request.resource.data.syncedAt == request.time
+        && request.resource.data.occurredAt is string && request.resource.data.occurredAt.size() <= 32
+        && request.resource.data.category in ['AUTH', 'SALE', 'USER', 'TARGET', 'BACKUP', 'SYSTEM']
+        && request.resource.data.action is string && request.resource.data.action.size() <= 200
+        && request.resource.data.device is string && request.resource.data.device.size() <= 160;
+    }

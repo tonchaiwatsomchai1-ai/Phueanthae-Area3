@@ -542,22 +542,24 @@
                 <section id="view-LPP" class="hidden space-y-5">
     <div class="bg-white dark:bg-navy-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800">
         <h2 class="text-lg font-bold">สรุปยอดประกัน LPP</h2>
-        <p class="text-sm text-slate-500">เป้า LPP = (New Loan + Refinance) × 3%</p>
+        <p class="text-sm text-slate-500">เป้า LPP = (New Loan + Refinance) × 3.5%</p>
         <div class="mt-4 flex flex-wrap gap-3 items-end">
             <label class="text-xs font-semibold">วันที่เริ่ม<input id="lppDateStart" type="date" onchange="renderLppView()" class="block mt-1 rounded-lg border border-slate-300 p-2 dark:bg-navy-850"></label>
             <label class="text-xs font-semibold">วันที่สิ้นสุด (เว้นว่างเพื่อดูวันเดียว)<input id="lppDateEnd" type="date" onchange="renderLppView()" class="block mt-1 rounded-lg border border-slate-300 p-2 dark:bg-navy-850"></label>
             <button type="button" onclick="document.getElementById('lppDateStart').value=''; document.getElementById('lppDateEnd').value=''; renderLppView()" class="p-2 underline text-sm">ดูทุกวันที่</button>
+            <button type="button" onclick="exportLppImage(this)" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">บันทึกรูปภาพ</button>
+            <button type="button" onclick="exportFinancialExcel(this, true)" class="px-3.5 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold">ส่งออก Excel</button>
         </div>
     </div>
     <p id="lppDateError" class="hidden text-sm text-red-600" role="alert"></p>
-    <div class="overflow-x-auto bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+    <div id="lppCaptureArea" class="overflow-x-auto bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800">
         <table class="min-w-[820px] w-full whitespace-nowrap text-sm">
             <thead class="bg-slate-100 dark:bg-slate-800 text-right"><tr>
                 <th scope="col" class="p-3 text-left">สาขา</th>
                 <th scope="col" class="p-3">New Loan</th>
                 <th scope="col" class="p-3">Refinance</th>
                 <th scope="col" class="p-3">ยอดสินเชื่อรวม</th>
-                <th scope="col" class="p-3">เป้า LPP (3%)</th>
+                <th scope="col" class="p-3">เป้า LPP (3.5%)</th>
                 <th scope="col" class="p-3">เบี้ย LPP จริง</th>
                 <th scope="col" class="p-3">ส่วนต่างจากเป้า</th>
                 <th scope="col" class="p-3">% ทำได้</th>
@@ -918,6 +920,7 @@
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <h2 class="text-lg sm:text-xl font-bold text-navy-900 dark:text-white">Audit Log — ประวัติการเข้าใช้งานและทำรายการ</h2>
                                     <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold" id="auditTotalBadge">0 รายการ</span>
+                                    <span id="auditCloudStatus" class="text-xs text-slate-500" role="status"></span>
                                 </div>
                                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">บันทึกอัตโนมัติทุกครั้งที่มีการเข้าสู่ระบบ เพิ่ม/ลบรายการลูกค้า แก้ไขเป้าหมาย สำรอง/กู้คืนข้อมูล พร้อมเลข IP Address</p>
                             </div>
@@ -930,7 +933,7 @@
                             </button>
                             <button id="btnClearAuditLogs" onclick="openClearAuditConfirm()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 dark:bg-red-950/60 hover:bg-red-100 text-red-600 dark:text-red-300 border border-red-200 dark:border-red-800 text-xs font-semibold transition-colors cursor-pointer">
                                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                <span>ล้างประวัติ Log</span>
+                                <span>ล้างประวัติในเครื่อง</span>
                             </button>
                         </div>
                     </div>
@@ -1532,6 +1535,62 @@
         };
         let users = [];
         let auditLogs = [];
+
+        let auditModule, stopAuditWatch, auditSession = 0;
+        let centralAuditLogs = [];
+        function connectAudit() {
+            auditModule ||= connectCloud().then(() => import('./firebase-audit.js')).catch(error => {
+                auditModule = null;
+                throw error;
+            });
+            return auditModule;
+        }
+
+        function visibleAuditLogs() {
+            if (currentUser?.role !== 'ADMIN') return [];
+            const combined = new Map(auditLogs.map(log => [log.id, log]));
+            for (const log of centralAuditLogs) {
+                const local = combined.get(log.id);
+                const profile = users.find(user => user.id === log.actorUid);
+                combined.set(log.id, { ...local, ...log, fullName: profile?.fullName || local?.fullName || '' });
+            }
+            return [...combined.values()].sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
+        }
+
+        function setAuditStatus(message) {
+            document.getElementById('auditCloudStatus').textContent = message;
+            if (activeTab === 'AUDIT_LOG') renderAuditLogView();
+        }
+
+        function startAuditSession() {
+            const session = ++auditSession;
+            const user = currentUser;
+            stopAuditWatch?.();
+            centralAuditLogs = [];
+            connectAudit().then(audit => {
+                if (session !== auditSession || currentUser?.id !== user.id) return;
+                audit.retryAudit(user.id);
+                if (user.role !== 'ADMIN') return;
+                setAuditStatus('กำลังโหลด Audit Log จาก Firebase');
+                stopAuditWatch = audit.watchAudit(user.id, (logs, status) => {
+                    if (session !== auditSession) return;
+                    if (logs) centralAuditLogs = logs;
+                    setAuditStatus(status);
+                }, () => {
+                    if (session !== auditSession) return;
+                    centralAuditLogs = [];
+                    setAuditStatus('อ่าน Audit Log กลางไม่ได้ กรุณาตรวจสิทธิ์ Firestore');
+                });
+            }).catch(() => {
+                if (session === auditSession && user.role === 'ADMIN') setAuditStatus('โหลดระบบ Audit Log กลางไม่สำเร็จ');
+            });
+        }
+
+        window.addEventListener('online', () => {
+            const uid = currentUser?.id;
+            if (uid) connectAudit().then(audit => audit.retryAudit(uid)).catch(() => {});
+        });
+
         let currentUser = null;
         let clientIpAddress = '127.0.0.1 (Local)';
         let pendingRestorePayload = null;
@@ -1647,7 +1706,7 @@
         function recordAuditLog(category, actionTitle, detail = '', overrideUser = null) {
             const actor = overrideUser || currentUser || { username: 'guest', fullName: 'ผู้เยี่ยมชม' };
             const entry = {
-                id: 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                id: 'log-' + crypto.randomUUID(),
                 timestamp: new Date().toISOString(),
                 username: actor.username || 'unknown',
                 fullName: actor.fullName || '',
@@ -1659,6 +1718,7 @@
             };
             auditLogs.unshift(entry);
             saveAuditLogs();
+            if (actor.id) connectAudit().then(audit => audit.queueAudit(actor.id, entry)).catch(() => {});
 
             if (activeTab === 'AUDIT_LOG') {
                 renderAuditLogView();
@@ -1848,11 +1908,16 @@
             } finally { button.disabled = false; }
         }
         async function handleLogout() {
-            stopCloudWatch();
-            try { await callDashboard("logout"); } catch { showToast("ออกจากระบบไม่สำเร็จ กรุณาลองใหม่"); return; }
             if (currentUser) {
-                recordAuditLog('AUTH', 'ออกจากระบบ (Logout)', `ผู้ใช้งาน ${currentUser.fullName} ออกจากระบบ`);
+                await connectAudit().catch(() => {});
+                recordAuditLog('AUTH', 'ขอออกจากระบบ (Logout)', `ผู้ใช้งาน ${currentUser.fullName} ขอออกจากระบบ`);
+                await Promise.resolve();
             }
+            try { await callDashboard("logout"); } catch { showToast("ออกจากระบบไม่สำเร็จ กรุณาลองใหม่"); return; }
+            stopCloudWatch();
+            ++auditSession;
+            stopAuditWatch?.();
+            centralAuditLogs = [];
             currentUser = null;
             records = []; users = []; branchTargets = {};
             document.getElementById('appShell').classList.add('hidden');
@@ -1869,6 +1934,7 @@
 
         function enterApp() {
             startCloudWatch();
+            startAuditSession();
             document.getElementById('loginScreen').classList.add('hidden');
             document.getElementById('appShell').classList.remove('hidden');
 
@@ -3095,7 +3161,7 @@
             const search = (document.getElementById('auditSearchInput')?.value || '').toLowerCase().trim();
             const catFilter = document.getElementById('auditCategoryFilter')?.value || 'ALL';
 
-            const filtered = auditLogs.filter(log => {
+            const filtered = visibleAuditLogs().filter(log => {
                 if (catFilter !== 'ALL' && log.category !== catFilter) return false;
                 if (search) {
                     const hay = `${log.username} ${log.fullName} ${log.action} ${log.detail} ${log.ip}`.toLowerCase();
@@ -3142,14 +3208,15 @@
         }
 
         function exportAuditLogsCSV() {
-            if (auditLogs.length === 0) {
+            const logs = visibleAuditLogs().map(log => Object.fromEntries(Object.entries(log).map(([key, value]) => [key, typeof value === 'string' && /^[\s]*[=+@-]/.test(value) ? "'" + value : value])));
+            if (logs.length === 0) {
                 showToast('ยังไม่มีประวัติ Audit Log สำหรับส่งออก');
                 return;
             }
             const headers = ['วัน-เวลา', 'Username', 'ชื่อผู้ใช้งาน', 'หมวดหมู่', 'รายการที่เข้ามาทำ', 'รายละเอียดเพิ่มเติม', 'IP Address', 'อุปกรณ์'];
             const csvLines = [
                 headers.join(','),
-                ...auditLogs.map(log => [
+                ...logs.map(log => [
                     `"${formatDateTimeTH(log.timestamp)}"`,
                     `"${(log.username || '').replace(/"/g, '""')}"`,
                     `"${(log.fullName || '').replace(/"/g, '""')}"`,
@@ -3168,18 +3235,18 @@
             a.download = `Area3_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`;
             a.click();
             URL.revokeObjectURL(url);
-            recordAuditLog('BACKUP', 'ส่งออกไฟล์ Audit Log (.CSV)', `จำนวน ${auditLogs.length} รายการ`);
+            recordAuditLog('BACKUP', 'ส่งออกไฟล์ Audit Log (.CSV)', `จำนวน ${logs.length} รายการ`);
         }
 
         function openClearAuditConfirm() {
             if (!currentUser || currentUser.role !== 'ADMIN') return;
-            document.getElementById('confirmTitle').textContent = 'ล้างประวัติ Audit Log ทั้งหมด?';
-            document.getElementById('confirmMessage').textContent = 'ประวัติการเข้าใช้งานทั้งหมดจะถูกลบออกจากระบบ คุณต้องการดำเนินการต่อหรือไม่?';
+            document.getElementById('confirmTitle').textContent = 'ล้างประวัติ Audit Log ในเครื่องนี้?';
+            document.getElementById('confirmMessage').textContent = 'ประวัติในเบราว์เซอร์นี้จะถูกล้าง ประวัติกลางใน Firebase ยังดูได้ตามเดิม';
             const btn = document.getElementById('confirmActionBtn');
             btn.onclick = () => {
                 auditLogs = [];
                 saveAuditLogs();
-                recordAuditLog('BACKUP', 'ล้างประวัติ Audit Log ทั้งหมด', 'เริ่มต้นบันทึกประวัติรอบใหม่');
+                recordAuditLog('BACKUP', 'ล้างประวัติ Audit Log ในเครื่องนี้', 'เริ่มต้นบันทึกประวัติรอบใหม่');
                 closeConfirmModal();
                 renderAuditLogView();
                 showToast('ล้างประวัติ Audit Log เรียบร้อยแล้ว');
@@ -3389,7 +3456,7 @@
             const totals = [0, 0, 0];
             function row(label, [loan, refinance, lpp]) {
                 const base = loan + refinance;
-                const target = base * .03;
+                const target = base * .035;
                 const cells = [loan, refinance, base, target, lpp, lpp - target].map(formatTHB);
                 cells.push(target > 0 ? (lpp / target * 100).toFixed(2) + '%' : '—');
                 return '<tr class="border-t border-slate-200 dark:border-slate-700"><th scope="row" class="p-3 text-left">' +
@@ -3407,8 +3474,36 @@
         }
 
 
-        async function exportFinancialExcel(button) {
-            if (!readReportDates('financialDate')) return;
+        async function exportLppImage(button) {
+            const range = readReportDates('lppDate');
+            if (!range) return;
+            button.disabled = true;
+            try {
+                await document.fonts.ready;
+                const report = document.getElementById('lppCaptureArea');
+                const width = report.scrollWidth;
+                const canvas = await html2canvas(report, {
+                    scale: 2, useCORS: true,
+                    onclone(doc) {
+                        const copy = doc.getElementById(report.id);
+                        copy.style.width = width + 'px';
+                        copy.style.overflow = 'visible';
+                    }
+                });
+                const link = document.createElement('a');
+                link.download = 'Area3-LPP-' + (range.start ? range.start + '-' + range.end : 'all-dates') + '.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            } catch {
+                showToast('บันทึกรูปภาพ LPP ไม่สำเร็จ กรุณาลองใหม่');
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function exportFinancialExcel(button, lpp = false) {
+            const prefix = lpp ? 'lppDate' : 'financialDate';
+            if (!readReportDates(prefix)) return;
             button.disabled = true;
             try {
                 if (!globalThis.ExcelJS) {
@@ -3421,13 +3516,14 @@
                     });
                 }
                 await document.fonts.ready;
-                const range = readReportDates('financialDate');
-                if (!range || !range.start) return;
-                renderFinancialTables();
-                const report = document.getElementById('finTablesCaptureArea');
+                const range = readReportDates(prefix);
+                if (!range || (!lpp && !range.start)) return;
+                if (lpp) renderLppView();
+                else renderFinancialTables();
+                const report = document.getElementById(lpp ? 'lppCaptureArea' : 'finTablesCaptureArea');
                 const workbook = new ExcelJS.Workbook();
                 const preview = workbook.addWorksheet('รูปแบบหน้าเว็บ', { views: [{ showGridLines: false }] });
-                const names = ['สินเชื่อรายวัน', 'New Loan และ Refinance', 'เทียบเป้าหมาย'];
+                const names = lpp ? ['สรุปยอดประกัน LPP'] : ['สินเชื่อรายวัน', 'New Loan และ Refinance', 'เทียบเป้าหมาย'];
                 Array.from(report.querySelectorAll('table')).forEach((table, index) => {
                     const sheet = workbook.addWorksheet(names[index], { views: [{ showGridLines: false }] });
                     const occupied = new Set();
@@ -3445,9 +3541,10 @@
                             }
                             const target = sheet.getCell(rowNumber, column);
                             const text = cell.textContent.trim();
-                            const normalized = text.replace(/,/g, '').replace(/^\((.+)\)$/, '-$1');
+                            const isPercent = lpp && text.endsWith('%');
+                            const normalized = (lpp ? text.replace(/[฿%]/g, '') : text).replace(/,/g, '').replace(/^\((.+)\)$/, '-$1');
                             const numeric = /^-?\d+(?:\.\d+)?$/.test(normalized);
-                            target.value = numeric ? Number(normalized) : text;
+                            target.value = numeric ? Number(normalized) / (isPercent ? 100 : 1) : text;
                             const style = getComputedStyle(cell);
                             function color(rgb, fallback) {
                                 const channels = rgb.match(/\d+/g);
@@ -3463,7 +3560,7 @@
                             target.border = { top: border, left: border, bottom: border, right: border };
                             if (numeric) {
                                 const positiveFormat = normalized.includes('.') ? '#,##0.' + '0'.repeat(normalized.split('.')[1].length) : '#,##0';
-                                target.numFmt = positiveFormat + (text.startsWith('(') ? ';(' + positiveFormat + ')' : ';-' + positiveFormat);
+                                target.numFmt = isPercent ? '0.00%' : positiveFormat + (text.startsWith('(') ? ';(' + positiveFormat + ')' : ';-' + positiveFormat);
                             }
                             if (cell.colSpan === 1) {
                                 const col = sheet.getColumn(column);
@@ -3478,7 +3575,7 @@
                 const canvas = await html2canvas(report, {
                     scale, useCORS: true, backgroundColor: '#FFFFFF',
                     onclone(clonedDocument) {
-                        const clone = clonedDocument.getElementById('finTablesCaptureArea');
+                        const clone = clonedDocument.getElementById(report.id);
                         clone.style.width = captureWidth + 'px';
                         clone.style.overflow = 'visible';
                     }
@@ -3487,7 +3584,7 @@
                 preview.addImage(image, { tl: { col: 0, row: 0 }, ext: { width: canvas.width / scale, height: canvas.height / scale } });
                 const buffer = await workbook.xlsx.writeBuffer();
                 const link = document.createElement('a');
-                link.download = 'Area3-Loan-' + range.start + '-' + range.end + '.xlsx';
+                link.download = (lpp ? 'Area3-LPP-' : 'Area3-Loan-') + (range.start ? range.start + '-' + range.end : 'all-dates') + '.xlsx';
                 link.href = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
                 link.click();
                 setTimeout(() => URL.revokeObjectURL(link.href), 30000);
