@@ -585,6 +585,7 @@
                                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5 inline mr-1"></i>
                                 <span>อัปเดตข้อมูลล่าสุด</span>
                             </button>
+                            <button type="button" onclick="previewFinancialTables(this)" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold cursor-pointer">พรีวิวภาพทั้งสองตาราง</button>
                             <button onclick="exportFinancialTablesImage()" id="btnExportFinTablesPng" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer">
                                 <i data-lucide="image" class="w-4 h-4"></i>
                                 <span>บันทึกรูปภาพตาราง</span>
@@ -607,7 +608,6 @@
     <label class="flex flex-col gap-1 text-xs font-semibold">วันที่สิ้นสุด (เว้นว่างเพื่อดูวันเดียว)
         <input id="financialDateEnd" type="date" onchange="renderFinancialTables()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
     </label>
-    <button type="button" onclick="previewFinancialTable(this, 'finDailyCapture', 'financialDate')" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-bold text-white">พรีวิวภาพ</button>
     <p id="financialDateError" class="hidden basis-full text-xs text-red-700" role="alert"></p>
 </div>
 <div id="finDailyCapture" class="w-max max-w-none bg-white p-2">
@@ -682,7 +682,6 @@
     <label class="flex flex-col gap-1 text-xs font-semibold">วันที่สิ้นสุด (เว้นว่างเพื่อดูวันเดียว)
         <input id="financialCompareDateEnd" type="date" onchange="renderFinancialTables()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
     </label>
-    <button type="button" onclick="previewFinancialTable(this, 'finCompareCapture', 'financialCompareDate')" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-bold text-white">พรีวิวภาพ</button>
     <p id="financialCompareDateError" class="hidden basis-full text-xs text-red-700" role="alert"></p>
 </div>
 <div id="finCompareCapture" class="w-max max-w-none bg-white p-2">
@@ -3606,22 +3605,29 @@
         }
 
 
-        async function previewFinancialTable(button, captureId, prefix) {
-            const range = financialRange(prefix);
-            if (!range) return;
+        async function previewFinancialTables(button) {
+            if (!financialRange('financialDate') || !financialRange('financialCompareDate')) {
+                showToast('กรุณาตรวจช่วงวันที่ของทั้งสองตาราง');
+                return;
+            }
             button.disabled = true;
             try {
-                renderFinancialTables();
                 await document.fonts.ready;
-                const target = document.getElementById(captureId);
-                const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#FFFFFF' });
-                const dialog = document.getElementById('financialPreview');
-                const image = document.getElementById('financialPreviewImage');
-                const download = document.getElementById('financialPreviewDownload');
-                image.src = canvas.toDataURL('image/png');
-                download.href = image.src;
-                download.download = captureId + '-' + range.start + '_' + range.end + '.png';
-                dialog.showModal();
+                if (!financialRange('financialDate') || !financialRange('financialCompareDate')) return;
+                renderFinancialTables();
+                const panels = [
+                    ['finDailyCapture', 'financialPreviewDaily'],
+                    ['finCompareCapture', 'financialPreviewCompare']
+                ];
+                const images = await Promise.all(panels.map(async ([captureId]) => {
+                    const target = document.getElementById(captureId);
+                    const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#FFFFFF' });
+                    return canvas.toDataURL('image/png');
+                }));
+                panels.forEach(([, imageId], index) => {
+                    document.getElementById(imageId).src = images[index];
+                });
+                document.getElementById('financialPreview').showModal();
             } catch {
                 showToast('เปิดพรีวิวภาพไม่สำเร็จ กรุณาลองใหม่');
             } finally {
@@ -3917,11 +3923,10 @@
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id="financialPreviewTitle" class="font-bold">พรีวิวภาพตาราง</h2>
         <div class="flex gap-2">
-            <a id="financialPreviewDownload" class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white" download>ดาวน์โหลด PNG</a>
             <form method="dialog"><button class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold" autofocus>ปิด</button></form>
         </div>
     </div>
-    <img id="financialPreviewImage" alt="ภาพตารางสินเชื่อตามวันที่ที่เลือก" class="mx-auto block h-auto max-w-full">
+    <div class="grid gap-2"><img id="financialPreviewDaily" alt="ตารางยอดปล่อยสินเชื่อ" class="mx-auto block h-auto max-h-[39dvh] max-w-full object-contain"><img id="financialPreviewCompare" alt="ตารางเทียบเป้าหมายรายเดือน" class="mx-auto block h-auto max-h-[39dvh] max-w-full object-contain"></div>
 </dialog>
 </body>
 </html>
