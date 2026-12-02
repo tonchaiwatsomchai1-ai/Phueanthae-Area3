@@ -627,7 +627,7 @@
                                             </th>
                                         </tr>
                                         <tr class="font-bold text-black text-center">
-                                            <th class="bg-white py-1.5 px-2.5 w-32 text-center" style="border-bottom: 1px solid #000000;">เป้าหมายตามวันที่</th>
+                                            <th class="bg-white py-1.5 px-2.5 w-32 text-center" style="border-bottom: 1px solid #000000;">เป้าหมายรายเดือน</th>
                                             <th class="bg-[#8EA9DB] py-1.5 px-3 w-36" style="border: 1px solid #000000;">สาขา</th>
                                             <th class="bg-[#8EA9DB] py-1.5 px-3 w-28" style="border: 1px solid #000000;">จำนวนเคส</th>
                                             <th class="bg-[#8EA9DB] py-1.5 px-3 w-36" style="border: 1px solid #000000;">Net New Loan</th>
@@ -678,7 +678,6 @@
                                 <thead>
                                     <tr>
                                         <th class="bg-white w-32 border-0"></th>
-                                        <th class="bg-white w-36 border-0"></th>
                                         <th colspan="3" class="bg-white text-black font-bold text-base py-1.5 px-3 text-center" style="border: 1px solid #000000;">
                                             Area 3 By.AMTon
                                         </th>
@@ -686,15 +685,13 @@
                                     </tr>
                                     <tr>
                                         <th class="bg-white border-0"></th>
-                                        <th class="bg-white border-0"></th>
                                         <th id="finT2DateHeader" colspan="3" class="bg-white text-black font-bold text-base py-1 px-3 text-center" style="border: 1px solid #000000;">
                                             วันที่ 26/11/69
                                         </th>
                                         <th colspan="3" class="bg-white border-0"></th>
                                     </tr>
                                     <tr class="font-bold text-black text-center">
-                                        <th class="bg-[#D9D9D9] py-1.5 px-2.5 w-32" style="border: 1px solid #000000;">target</th>
-                                        <th id="finT2PerDaysHeader" class="bg-[#D9D9D9] py-1.5 px-2.5 w-36" style="border: 1px solid #000000;">เป้าหมายตามวันที่</th>
+                                        <th class="bg-[#D9D9D9] py-1.5 px-2.5 w-32" style="border: 1px solid #000000;">เป้าหมายรายเดือน</th>
                                         <th class="bg-[#5B9BD5] py-1.5 px-3 w-36" style="border: 1px solid #000000;">สาขา</th>
                                         <th class="bg-[#5B9BD5] py-1.5 px-3 w-36" style="border: 1px solid #000000;">Net new loan</th>
                                         <th class="bg-[#5B9BD5] py-1.5 px-3 w-32" style="border: 1px solid #000000;">ส่วนต่างเป้าหมาย</th>
@@ -709,7 +706,6 @@
                                 <tfoot>
                                     <tr class="font-bold text-black">
                                         <td id="finT2SumTarget" class="bg-white py-1.5 px-2.5 text-right" style="border: 1px solid #000000;">0</td>
-                                        <td id="finT2SumTarget25" class="bg-white py-1.5 px-2.5 text-right" style="border: 1px solid #000000;">0</td>
                                         <td class="bg-[#FFFFCC] py-1.5 px-3 text-center" style="border: 1.5px solid #000000;">รวม</td>
                                         <td id="finT2SumLoan" class="bg-[#FFFFCC] py-1.5 px-3 text-right" style="border: 1.5px solid #000000;">0</td>
                                         <td id="finT2SumDif25" class="bg-[#FFFFCC] py-1.5 px-3 text-right" style="border: 1.5px solid #000000;">0</td>
@@ -3606,8 +3602,6 @@
             const range = readReportDates('financialDate');
             if (!range) return;
             const { start, end } = range;
-            const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
-            const dayDivisor = Number(end.slice(-2)) || 1;
             const label = start === end ? 'วันที่ ' + formatShortThaiDate(start) :
                 formatShortThaiDate(start) + ' – ' + formatShortThaiDate(end);
             document.getElementById('finT1DateHeader').textContent = label;
@@ -3629,23 +3623,22 @@
             const dayRefinanceReturn = dayRecords.reduce((s, r) => s + (Number(r.returnAmount) || 0), 0);
 
             let t1SumTarget = 0, t1SumCases = 0, t1SumLoan = 0, t1SumDif = 0, t1SumCollat = 0;
-            let t2SumTarget = 0, t2SumTarget25 = 0, t2SumLoan = 0, t2SumDif25 = 0;
+            let t2SumTarget = 0, t2SumLoan = 0, t2SumDif25 = 0;
 
             const t1Rows = [];
             const t2Rows = [];
 
             TABLE_BRANCH_ORDER.forEach(b => {
                 const fullTarget = Number(branchTargets[b.code]) || 0;
-                const targetDay = Math.round(fullTarget / dayDivisor) * days;
 
                 const bDayRecs = dayRecords.filter(r => r.branch === b.code);
                 const dayCases = bDayRecs.filter(r => Number(r.loanAmount) > 0 || Number(r.returnAmount) > 0).length;
                 const dayLoan = bDayRecs.reduce((s, r) => s + (Number(r.loanAmount) || 0) + (Number(r.returnAmount) || 0), 0);
                 const dayCollateral = bDayRecs.reduce((s, r) => s + (Number(r.collateralApprovedAmount) || 0), 0);
 
-                const difDay = dayLoan - targetDay;
+                const difDay = dayLoan - fullTarget;
 
-                t1SumTarget += targetDay;
+                t1SumTarget += fullTarget;
                 t1SumCases += dayCases;
                 t1SumLoan += dayLoan;
                 t1SumDif += difDay;
@@ -3656,7 +3649,7 @@
                 t1Rows.push(`
                     <tr>
                         <td class="bg-white py-1.5 px-2.5 text-right font-semibold text-black" style="border-bottom: 1px solid #D9D9D9;">
-                            ${targetDay > 0 ? formatFinNumber(targetDay) : ''}
+                            ${fullTarget > 0 ? formatFinNumber(fullTarget) : ''}
                         </td>
                         <td class="bg-[#FCE4D6] py-1.5 px-3 text-left font-bold text-black" style="border: 1px solid #000000;">${b.name}</td>
                         <td class="bg-white py-1.5 px-3 text-right font-semibold text-black" style="border: 1px solid #000000;">
@@ -3674,20 +3667,18 @@
                     </tr>
                 `);
 
-                const targetPer25 = targetDay;
                 const cumLoan = dayLoan;
 
-                const dif25 = cumLoan - targetPer25;
+                const dif25 = cumLoan - fullTarget;
                 const achievedPct = fullTarget > 0 ? (cumLoan / fullTarget) * 100 : 0;
                 const dif80 = cumLoan - (fullTarget * 0.80);
                 const dif100 = cumLoan - fullTarget;
 
                 t2SumTarget += fullTarget;
-                t2SumTarget25 += targetPer25;
                 t2SumLoan += cumLoan;
                 t2SumDif25 += dif25;
 
-                const loanColor = cumLoan < targetPer25 ? 'text-[#FF0000]' : 'text-black';
+                const loanColor = cumLoan < fullTarget ? 'text-[#FF0000]' : 'text-black';
                 const dif25Color = dif25 < 0 ? 'text-[#FF0000]' : 'text-black';
                 const pctColor = achievedPct < 80 ? 'text-[#FF0000]' : 'text-black';
                 const dif80Color = dif80 < 0 ? 'text-[#FF0000]' : 'text-black';
@@ -3697,9 +3688,6 @@
                     <tr>
                         <td class="bg-[#F2F2F2] py-1.5 px-2.5 text-right font-semibold text-black" style="border: 1px solid #000000;">
                             ${fullTarget > 0 ? formatFinNumber(fullTarget) : ''}
-                        </td>
-                        <td class="bg-[#F2F2F2] py-1.5 px-2.5 text-right font-semibold text-black" style="border: 1px solid #000000;">
-                            ${formatFinNumber(targetPer25)}
                         </td>
                         <td class="bg-[#FCE4D6] py-1.5 px-3 text-left font-bold text-black" style="border: 1px solid #000000;">${b.name}</td>
                         <td class="bg-white py-1.5 px-3 text-right font-bold ${loanColor}" style="border: 1px solid #000000;">
@@ -3741,7 +3729,6 @@
             const t2SumDif100 = t2SumLoan - t2SumTarget;
 
             document.getElementById('finT2SumTarget').textContent = formatFinNumber(t2SumTarget);
-            document.getElementById('finT2SumTarget25').textContent = formatFinNumber(t2SumTarget25);
             document.getElementById('finT2SumLoan').textContent = formatFinNumber(t2SumLoan);
 
             const t2Dif25El = document.getElementById('finT2SumDif25');
