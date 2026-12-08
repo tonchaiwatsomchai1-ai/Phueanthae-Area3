@@ -632,7 +632,7 @@
                                             <th class="bg-[#8EA9DB] py-1.5 px-3 w-36" style="border: 1px solid #000000;">สาขา</th>
                                             <th class="bg-[#8EA9DB] py-1.5 px-3 w-28" style="border: 1px solid #000000;">จำนวนเคส</th>
                                             <th class="bg-[#8EA9DB] py-1.5 px-3 w-36" style="border: 1px solid #000000;">Net New Loan</th>
-                                            <th class="bg-[#8EA9DB] py-1.5 px-3 w-32" style="border: 1px solid #000000;">ส่วนต่างเป้าหมาย</th>
+                                            <th class="bg-[#8EA9DB] py-1.5 px-3 w-32" style="border: 1px solid #000000;" title="ยอดสินเชื่อ ลบเป้าเดือนเฉลี่ยตามจำนวนวันที่เลือก">ส่วนต่างเป้าตามวันที่</th>
                                             <th class="bg-[#8EA9DB] py-1.5 px-3 w-40" style="border: 1px solid #000000;">อนุมัติหลักทรัพย์</th>
                                         </tr>
                                     </thead>
@@ -3646,6 +3646,24 @@
             return readReportDates(prefix);
         }
 
+        function monthlyTargetFraction({ start, end }) {
+            const dayMs = 86400000;
+            const endMs = Date.parse(end);
+            let fraction = 0;
+            for (let cursor = Date.parse(start); cursor <= endMs;) {
+                const date = new Date(cursor);
+                const monthStart = new Date(cursor);
+                monthStart.setUTCDate(1);
+                const nextMonth = new Date(monthStart);
+                nextMonth.setUTCMonth(date.getUTCMonth() + 1);
+                const daysInMonth = (nextMonth - monthStart) / dayMs;
+                const selectedDays = (Math.min(nextMonth.getTime(), endMs + dayMs) - cursor) / dayMs;
+                fraction += selectedDays / daysInMonth;
+                cursor = nextMonth.getTime();
+            }
+            return fraction;
+        }
+
         function renderFinancialTables() {
             for (const prefix of ['financialDate', 'financialCompareDate']) {
                 const validRange = financialRange(prefix);
@@ -3654,6 +3672,7 @@
             const daily = lastFinancialRanges.financialDate;
             const comparison = lastFinancialRanges.financialCompareDate;
             if (!daily || !comparison) return;
+            const dailyTargetFraction = monthlyTargetFraction(daily);
             function dateLabel({ start, end }) {
                 return start === end ? 'วันที่ ' + formatShortThaiDate(start) : formatShortThaiDate(start) + ' – ' + formatShortThaiDate(end);
             }
@@ -3690,7 +3709,7 @@
                 const dayLoan = bDayRecs.reduce((s, r) => s + (Number(r.loanAmount) || 0) + (Number(r.returnAmount) || 0), 0);
                 const dayCollateral = bDayRecs.reduce((s, r) => s + (Number(r.collateralApprovedAmount) || 0), 0);
 
-                const difDay = dayLoan - fullTarget;
+                const difDay = dayLoan - fullTarget * dailyTargetFraction;
 
                 t1SumTarget += fullTarget;
                 t1SumCases += dayCases;
